@@ -415,6 +415,6 @@ export default self;
 END;
 
         $contents = ob_get_clean();
-        abs_file_put_contents($folder_path.'/Validators/PatchValidator.js', $contents);
+        abs_file_put_contents($folder_path.'/Validators/Validator.js', $contents);
     }
 }

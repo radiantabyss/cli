@@ -197,9 +197,8 @@ class PatchAction extends Action
         }
 
         \$data = PatchTransformer::run(\$data);
-        Model\\$model_name::where('id', \$id)->update(\$data);
-
         \$item = Model\\$model_name::find(\$id);
+        \$item->update(\$data);
         \$item = Presenter::run(\$item);
 
         return Response::success(compact('item'));
@@ -271,7 +270,7 @@ namespace App\Domains\\$namespace\Actions;
 use Illuminate\Routing\Controller as Action;
 use RA\Response;
 use App\Models as Model;
-use App\Domains\\$namespace\Presenter;
+use App\Domains\\$namespace\Presenters\Presenter;
 
 class SingleAction extends Action
 {
@@ -319,9 +318,8 @@ class UpdateAction extends Action
         }
 
         \$data = Transformer::run(\$data, \$id);
-        Model\\$model_name::where('id', \$id)->update(\$data);
-
         \$item = Model\\$model_name::find(\$id);
+        \$item->update(\$data);
         \$item = Presenter::run(\$item);
 
         return Response::success(compact('item'));
@@ -502,7 +500,7 @@ class Validator
         \$validator = \Validator::make(\$data, [
             'name' => 'required',
         ], [
-            'name' => __('Name is required'),
+            'name' => __('Name is required.'),
         ]);
 
         if ( \$validator->fails() ) {

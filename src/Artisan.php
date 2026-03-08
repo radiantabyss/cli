@@ -102,6 +102,10 @@ class Artisan
             }
         }
 
+        if ( !$project_type && isset($_ENV['BUILDER']) && $_ENV['BUILDER'] ) {
+            $project_type = $_ENV['BUILDER'];
+        }
+
         $_ENV['PROJECT_TYPE'] = $project_type;
     }
 }

@@ -53,6 +53,32 @@ function delete_recursive($directory) {
     @rmdir($directory);
 }
 
+function empty_dir_recursive($directory, $is_top_level = true) {
+    $directory = str_replace(getcwd().'/', '', $directory);
+    $directory = getcwd().'/'.$directory;
+
+    foreach(glob("{$directory}/*") as $file) {
+        if ( is_dir($file) ) {
+            empty_dir_recursive($file, false);
+        }
+        else {
+            @unlink($file);
+        }
+    }
+
+    if ( !glob("{$directory}/*") ) {
+        foreach( glob("{$directory}/.*") as $file ) {
+            if ( $file == $directory.'/.' || $file == $directory.'/..' ) continue;
+
+            @unlink($file);
+        }
+    }
+
+    if ( !$is_top_level ) {
+        @rmdir($directory);
+    }
+}
+
 function copy_recursive($source, $dest) {
     $source = str_replace(getcwd().'/', '', $source);
     $source = getcwd().'/'.$source;

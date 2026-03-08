@@ -36,6 +36,7 @@ class VueBuilder implements BuilderInterface
         }
 
         //copy static for npx vite build
+        empty_dir_recursive('public');
         copy_recursive('static', 'public');
 
         if ( !self::$options['fast'] ) {

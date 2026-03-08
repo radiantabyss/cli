@@ -119,25 +119,45 @@ class LangCommand implements CommandInterface
         }
 
         $terms = [];
+        $i = $j = 0;
         foreach ( $contents as $term => $translation ) {
             //check if the key was already translated
             if ( $term != $translation ) {
                 continue;
             }
 
+            if ( $i > 50 ) {
+                $i = 0;
+            }
+
+            if ( !$i ) {
+                $j++;
+                $terms[$j] = [];
+            }
+
+            $terms[$j][] = $term;
+            $i++;
+        }
+
+        foreach ( $terms as $_terms ) {
             $url = 'https://api-free.deepl.com/v2/translate';
 
-            $data = http_build_query([
-                'auth_key' => $api_key,
-                'text' => $term,
-                'source_lang' => 'en',
-                'target_lang' => $lang,
-            ]);
+            $data = [
+                'text' => $_terms,
+                'source_lang' => 'EN',
+                'target_lang' => strtoupper($lang),
+            ];
 
             $ch = curl_init($url);
-            curl_setopt($ch, CURLOPT_POST, true);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, $data);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt_array($ch, [
+                CURLOPT_POST => true,
+                CURLOPT_HTTPHEADER => [
+                    'Authorization: DeepL-Auth-Key ' . $api_key,
+                    'Content-Type: application/json',
+                ],
+                CURLOPT_POSTFIELDS => json_encode($data),
+                CURLOPT_RETURNTRANSFER => true,
+            ]);
 
             $response = curl_exec($ch);
 
@@ -153,9 +173,10 @@ class LangCommand implements CommandInterface
             }
 
             $result = decode_json($response);
-            $translation = $result['translations'][0]['text'];
+            foreach ( $result['translations'] as $i => $translation ) {
+                $contents[$_terms[$i]] = $translation['text'];
+            }
 
-            $contents[$term] = $translation;
         }
 
         return $contents;

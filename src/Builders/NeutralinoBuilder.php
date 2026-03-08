@@ -8,11 +8,8 @@ class NeutralinoBuilder implements BuilderInterface
 {
     private static $options = [
         'front' => false,
-        'pack' => false,
         'fast' => false,
     ];
-
-    // vite build && node before-build.js && neu build --config-file=neutralino.config.build.json && node after-build.js
 
     public static function run($options) {
         self::$options = array_merge(self::$options, $options);
@@ -33,9 +30,9 @@ class NeutralinoBuilder implements BuilderInterface
         }
 
         Console::log('setting version to '.self::$options['version']);
-        $contents = abs_file_get_contents('package.json');
+        $contents = abs_file_get_contents('neutralino.config.build.json');
         $contents = preg_replace('/"version"\: ".*?"/', '"version": "'.self::$options['version'].'"', $contents);
-        abs_file_put_contents('package.json', $contents);
+        abs_file_put_contents('neutralino.config.build.json', $contents);
     }
 
     private static function bundle() {
@@ -98,19 +95,6 @@ class NeutralinoBuilder implements BuilderInterface
 
         copy_recursive($_ENV['FRONT_PATH'].'/dist', 'front');
 
-        //move static folders outside so it isn't included in asar
-        /*
-        $files = scandir('front');
-        @mkdir('static');
-        foreach ( $files as $file ) {
-            if ( in_array($file, ['.', '..', 'index.html', 'assets', 'sprites.svg']) ) {
-                continue;
-            }
-
-            copy_recursive('front/'.$file, 'static/'.$file);
-            delete_recursive('front/'.$file);
-        }*/
-
         Console::log('finished copying front');
     }
 
@@ -146,17 +130,16 @@ class NeutralinoBuilder implements BuilderInterface
             abs_rename($dist_path.'/'.$neutralino_config['applicationName'].'-'.$platforms[0], $dist_path.'/'.$neutralino_config['applicationName'].'.exe');
         }
 
-        if ( abs_file_exists('after-builder.js') ) {
+        if ( abs_file_exists('after-build.js') ) {
             shell_exec('node after-build.js');
         }
     }
 
     private static function publish() {
         Console::log('publishing');
-        //something
 
-        // child_process.execSync('zip -r ${neutralino_config.applicationName}.zip ${neutralino_config.applicationName}', {
-        //     cwd: 'dist'
-        // });
+        if ( abs_file_exists('after-publish.js') ) {
+            shell_exec('node after-publish.js');
+        }
     }
 }

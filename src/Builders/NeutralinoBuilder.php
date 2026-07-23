@@ -8,7 +8,7 @@ class NeutralinoBuilder implements BuilderInterface
 {
     private static $options = [
         'front' => false,
-        'fast' => false,
+        'full' => false,
     ];
 
     public static function run($options) {
@@ -36,7 +36,7 @@ class NeutralinoBuilder implements BuilderInterface
     }
 
     private static function bundle() {
-        if ( self::$options['fast'] ) {
+        if ( !self::$options['full'] ) {
             return;
         }
 
@@ -77,7 +77,7 @@ class NeutralinoBuilder implements BuilderInterface
     }
 
     private static function copyFront() {
-        if ( self::$options['fast'] ) {
+        if ( !self::$options['full'] ) {
             return;
         }
 

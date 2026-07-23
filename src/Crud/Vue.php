@@ -36,7 +36,7 @@ export default {
     },
     methods: {
         async submit(fields) {
-            await Request.post(`$url/update/\${this.\$route.params.id}`, fields, true);
+            await Request.post(`$url/update/\${this.\$route.params.id}`, fields);
             this.redirect();
         },
 
@@ -139,7 +139,7 @@ export default {
     },
     methods: {
         async submit(fields) {
-            await Request.post('$url/create', fields, true);
+            await Request.post('$url/create', fields);
             this.redirect();
         },
 

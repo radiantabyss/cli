@@ -29,11 +29,12 @@ class PublishSourcesCommand implements CommandInterface
             $branches[] = $folder;
         }
 
-        foreach ($branches as $branch) {
+        foreach ( $branches as $branch ) {
             //check if branch exists
             if ( !preg_match('/fatal/', shell_exec("git show-ref --verify --quiet refs/heads/$branch")) ) {
                 // Branch exists; get its latest version
-                $current_version = trim(shell_exec("git tag -l '*' --sort=-v:refname | head -n 1") ?? '');
+                $current_version = trim(shell_exec("git tag -l") ?? '');
+                // $current_version = trim(shell_exec("git tag -l '*' --sort=-v:refname | head -n 1") ?? '');
 
                 if ( !$current_version ) {
                     $current_version = 'v1.0.0';

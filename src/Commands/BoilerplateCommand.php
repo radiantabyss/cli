@@ -9,7 +9,7 @@ class BoilerplateCommand implements CommandInterface
     private static $cwd;
     private static $boilerplate;
     private static $boilerplates = [
-        'laravel', 'vue', 'electron',
+        'laravel', 'vue', 'electron', 'neutralino'
     ];
 
     public static function run($options) {

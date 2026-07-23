@@ -9,7 +9,7 @@ class VueBuilder implements BuilderInterface
         'skip-sprites' => false,
         'skip-build' => false,
         'skip-publish' => false,
-        'fast' => false,
+        'full' => false,
     ];
 
     public static function run($options) {
@@ -18,7 +18,7 @@ class VueBuilder implements BuilderInterface
         Command\StaticCommand::run([]);
         Command\SassCommand::run([]);
 
-        if ( !self::$options['skip-sprites'] && !self::$options['fast'] ) {
+        if ( !self::$options['skip-sprites'] ) {
             Command\SpriteCommand::run([]);
         }
 
@@ -39,7 +39,7 @@ class VueBuilder implements BuilderInterface
         empty_dir_recursive('public');
         copy_recursive('static', 'public');
 
-        if ( !self::$options['fast'] ) {
+        if ( self::$options['full'] ) {
             shell_exec('npm install');
         }
 

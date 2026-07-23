@@ -7,7 +7,7 @@ class VuetralinoBuilder implements BuilderInterface
 {
     private static $options = [
         'skip-sprites' => false,
-        'fast' => false,
+        'full' => false,
     ];
 
     public static function run($options) {
@@ -17,7 +17,7 @@ class VuetralinoBuilder implements BuilderInterface
         Command\StaticCommand::run([]);
         Command\SassCommand::run([]);
 
-        if ( !self::$options['skip-sprites'] && !self::$options['fast'] ) {
+        if ( !self::$options['skip-sprites'] ) {
             Command\SpriteCommand::run([]);
         }
 
@@ -29,7 +29,7 @@ class VuetralinoBuilder implements BuilderInterface
         //copy static for npx vite build
         copy_recursive('static', 'public');
 
-        if ( !self::$options['fast'] ) {
+        if ( self::$options['full'] ) {
             shell_exec('npm install');
         }
 

@@ -88,6 +88,14 @@ function copy_recursive($source, $dest) {
 
     // Check for symlinks
     if ( is_link($source) ) {
+        if ( is_link($dest) && readlink($dest) === readlink($source) ) {
+            return true;
+        }
+
+        if ( is_link($dest) || file_exists($dest) ) {
+            @unlink($dest);
+        }
+        
         return symlink(readlink($source), $dest);
     }
 

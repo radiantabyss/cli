@@ -1,0 +1,50 @@
+// Package config mirrors src/Config.php.
+package config
+
+var keys = map[string]any{
+	"bundle-dependencies": map[string]any{
+		"laravel-auth": map[string]any{
+			"composer": []string{
+				"radiantabyss/laravel-auth:^3.*",
+			},
+		},
+		"vue-admin": map[string]any{
+			"npm": []string{
+				"@ivanv/vue-collapse-transition@0.2.1",
+				"vue-clipboard2@0.3.3",
+				"dropzone@5.5.1",
+				"moment@2.24.0",
+				"moment-timezone@0.5.43",
+				"vue-select@3.18.3",
+				"vue-slider-component@3.2.15",
+				"vue2-datepicker@3.11.1",
+				"vue-smooth-dnd@0.8.1",
+				"tinymce@5.10.9",
+				"@tinymce/tinymce-vue@3.2.8",
+			},
+		},
+		"vue-ssr": map[string]any{
+			"composer": []string{
+				"jaybizzle/crawler-detect:^1.2",
+				"laravel/framework:10.*",
+				"radiantabyss/laravel:1.*",
+			},
+			"composer_dev": []string{
+				"filp/whoops:^2.0",
+			},
+		},
+	},
+
+	"bundle-post-install-commands": map[string]any{
+		"laravel-auth": []string{
+			"php artisan vendor:publish ra-auth:config",
+			"php artisan vendor:publish ra-auth:routes",
+			"php artisan vendor:publish ra-auth:migrations",
+		},
+	},
+}
+
+// Get mirrors Config::get(); returns nil when the key doesn't exist.
+func Get(key string) any {
+	return keys[key]
+}

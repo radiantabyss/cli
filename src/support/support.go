@@ -102,10 +102,18 @@ func EmptyDirRecursive(directory string) {
 // CopyRecursive mirrors copy_recursive() — copies files, directories and
 // symlinks. An empty dest copies into the current working directory.
 func CopyRecursive(source, dest string) error {
-	return copyRecursive(resolve(source), resolve(dest))
+	return copyRecursive(resolve(source), resolve(dest), false)
 }
 
-func copyRecursive(source, dest string) error {
+// CopyRecursiveSkipSymlinks copies like CopyRecursive but leaves symlinks out
+// entirely. Used to stage static/ into public/ before `vite build`, so vite
+// never dereferences a symlinked asset dir (e.g. uploads) into a real folder.
+// The symlinks are recreated straight into dist/ afterwards by CopyRecursive.
+func CopyRecursiveSkipSymlinks(source, dest string) error {
+	return copyRecursive(resolve(source), resolve(dest), true)
+}
+
+func copyRecursive(source, dest string, skipSymlinks bool) error {
 	info, err := os.Lstat(source)
 	if err != nil {
 		return err
@@ -113,6 +121,10 @@ func copyRecursive(source, dest string) error {
 
 	//check for symlinks
 	if info.Mode()&os.ModeSymlink != 0 {
+		if skipSymlinks {
+			return nil
+		}
+
 		target, err := os.Readlink(source)
 		if err != nil {
 			return err
@@ -122,7 +134,11 @@ func copyRecursive(source, dest string) error {
 			return nil
 		}
 
-		_ = os.Remove(dest)
+		//RemoveAll (not Remove) so a symlink can replace an existing real
+		//directory at dest — e.g. one that `vite build` created by
+		//dereferencing this symlink when it copied public/ into dist/.
+		//RemoveAll on a symlink removes only the link, never the target.
+		_ = os.RemoveAll(dest)
 		return os.Symlink(target, dest)
 	}
 
@@ -149,7 +165,7 @@ func copyRecursive(source, dest string) error {
 	}
 
 	for _, entry := range entries {
-		if err := copyRecursive(filepath.Join(source, entry.Name()), filepath.Join(dest, entry.Name())); err != nil {
+		if err := copyRecursive(filepath.Join(source, entry.Name()), filepath.Join(dest, entry.Name()), skipSymlinks); err != nil {
 			return err
 		}
 	}

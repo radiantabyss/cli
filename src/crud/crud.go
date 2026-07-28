@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/radiantabyss/cli/support"
+	"github.com/radiantabyss/cli/src/support"
 )
 
 //go:embed all:templates

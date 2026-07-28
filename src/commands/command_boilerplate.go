@@ -1,4 +1,4 @@
-package cli
+package commands
 
 import (
 	"archive/zip"
@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/radiantabyss/cli/console"
-	"github.com/radiantabyss/cli/support"
+	"github.com/radiantabyss/cli/src/console"
+	"github.com/radiantabyss/cli/src/support"
 )
 
 var boilerplates = []string{"laravel", "vue", "electron", "neutralino"}

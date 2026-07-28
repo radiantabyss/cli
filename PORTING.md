@@ -25,17 +25,21 @@ version than to follow the diff.
 
 ## File mapping
 
-| PHP (`cli-php/`)            | Go (`cli/`)                              |
-| -------------------------- | ---------------------------------------- |
-| `artisan`, `a`             | `main.go`                                 |
-| `src/Artisan.php`          | `cli/artisan.go`                          |
-| `src/Console.php`          | `console/console.go`                      |
-| `src/Config.php`           | `config/config.go`                        |
-| `src/helpers.php`          | `support/support.go` (+ `orderedmap.go`)  |
-| `src/Commands/*.php`       | `cli/command_*.go`                        |
-| `src/Builders/*.php`       | `cli/builder_*.go`                        |
-| `src/Publishers/*.php`     | `cli/publisher_*.go`                      |
-| `src/Crud/{Laravel,Vue,Electron,Neutralino}.php` | `crud/crud.go` + `crud/templates/**` |
+The Go tree mirrors the PHP folder layout: `src/` with `builders/`, `commands/`,
+`crud/`, `publishers/` subfolders, plus `console/`, `support/`, `config/` (leaf
+packages) and `cli/` for the Artisan-equivalent dispatch.
+
+| PHP (`cli-php/`)            | Go (`cli/`)                                   |
+| -------------------------- | --------------------------------------------- |
+| `artisan`, `a`             | `main.go`                                       |
+| `src/Artisan.php`          | `src/cli/artisan.go`                            |
+| `src/Console.php`          | `src/console/console.go`                        |
+| `src/Config.php`           | `src/config/config.go`                          |
+| `src/helpers.php`          | `src/support/support.go` (+ `orderedmap.go`)    |
+| `src/Commands/*.php`       | `src/commands/command_*.go` (+ `options.go`, `helpers.go`) |
+| `src/Builders/*.php`       | `src/builders/builder_*.go`                     |
+| `src/Publishers/*.php`     | `src/publishers/publisher_*.go`                 |
+| `src/Crud/{Laravel,Vue,Electron,Neutralino}.php` | `src/crud/crud.go` + `src/crud/templates/**` |
 
 ### Crud templates
 
@@ -58,6 +62,13 @@ These are intentional; a future sync should not "fix" them back:
 
 - **`build-cli`** compiles a standalone Go binary into `dist/` (`go build`)
   instead of packing a PHP `.phar`. `build.bat` calls it.
+- **Builder/publisher dispatch uses a registry.** In Go a folder is a package,
+  and `commands` <-> `builders` would be a mutual import (BuildCommand calls a
+  builder; VueBuilder calls Static/Sass/Sprite commands) = a compile error. So
+  `commands.BuilderRegistry` / `PublisherRegistry` are populated by the `cli`
+  package at startup (`src/cli/artisan.go` `init()`). This mirrors PHP's own
+  dynamic `\RA\CLI\Builders\...` string-based class resolution — the PHP had no
+  compile-time dependency there either.
 - **No `vendor/` or `composer.json`** — the Go module has no third-party deps
   (stdlib only).
 - **`Console` `__callStatic` color magic** became explicit helper functions
@@ -71,6 +82,21 @@ These are intentional; a future sync should not "fix" them back:
   indent, escaped `/`, `[]` for empty).
 - **`crud` neutralino** mirrors the PHP argument-order quirk in
   `CrudCommand::neutralino` (item_name passed as model_name, url as item_name).
+- **Symlink handling through the build** (deliberate; the PHP dereferenced
+  symlinked asset dirs into real folders and could not preserve them):
+  - The vue/vuetralino builders stage `static/` into `public/` with
+    `CopyRecursiveSkipSymlinks` (empty public first), so `vite build` never
+    sees the symlinks and can't copy their targets into `dist/`. The symlinks
+    are then recreated straight into `dist/` by the `static -> dist` copy, and
+    `dist` becomes `release` via the rename — so `release/<link>` is a symlink.
+  - `CopyRecursive`'s symlink branch also uses `os.RemoveAll` (not `os.Remove`)
+    so a symlink can still replace a pre-existing real directory at the
+    destination, as a defensive fallback. `RemoveAll` on a symlink removes only
+    the link, never the target.
+  - The PHP original used `@unlink($dest)`, which silently fails on a non-empty
+    directory. Don't revert either behavior to match the PHP.
+  - Covered by `src/support/support_test.go` (runs on Linux; skips where
+    symlinks need privilege, e.g. Windows without Developer Mode).
 
 ## Parity check
 

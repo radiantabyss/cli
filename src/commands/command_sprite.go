@@ -1,4 +1,4 @@
-package cli
+package commands
 
 import (
 	"fmt"
@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/radiantabyss/cli/support"
+	"github.com/radiantabyss/cli/src/support"
 )
 
 // SpriteCommand mirrors Commands\SpriteCommand.

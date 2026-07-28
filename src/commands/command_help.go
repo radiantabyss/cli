@@ -1,10 +1,10 @@
-package cli
+package commands
 
 import (
 	"fmt"
 	"strings"
 
-	"github.com/radiantabyss/cli/console"
+	"github.com/radiantabyss/cli/src/console"
 )
 
 // HelpCommand mirrors Commands\HelpCommand.

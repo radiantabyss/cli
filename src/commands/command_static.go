@@ -1,6 +1,6 @@
-package cli
+package commands
 
-import "github.com/radiantabyss/cli/support"
+import "github.com/radiantabyss/cli/src/support"
 
 // StaticCommand mirrors Commands\StaticCommand.
 func StaticCommand(options *Options) error {

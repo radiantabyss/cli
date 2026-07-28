@@ -1,18 +1,19 @@
-package cli
+package builders
 
 import (
 	"errors"
+	"github.com/radiantabyss/cli/src/commands"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
-	"github.com/radiantabyss/cli/console"
-	"github.com/radiantabyss/cli/support"
+	"github.com/radiantabyss/cli/src/console"
+	"github.com/radiantabyss/cli/src/support"
 )
 
 // NeutralinoBuilder mirrors Builders\NeutralinoBuilder.
-func NeutralinoBuilder(options *Options) error {
+func NeutralinoBuilder(options *commands.Options) error {
 	neutralinoSetVersion(options)
 
 	if err := neutralinoBundle(options); err != nil {
@@ -36,7 +37,7 @@ func NeutralinoBuilder(options *Options) error {
 	return nil
 }
 
-func neutralinoSetVersion(options *Options) {
+func neutralinoSetVersion(options *commands.Options) {
 	if !options.Has("version") {
 		return
 	}
@@ -48,7 +49,7 @@ func neutralinoSetVersion(options *Options) {
 	_ = support.FilePutContents("neutralino.config.build.json", contents)
 }
 
-func neutralinoBundle(options *Options) error {
+func neutralinoBundle(options *commands.Options) error {
 	if !options.Has("full") {
 		return nil
 	}
@@ -66,7 +67,7 @@ func neutralinoBundle(options *Options) error {
 	return nil
 }
 
-func neutralinoBuildFront(options *Options, force bool) error {
+func neutralinoBuildFront(options *commands.Options, force bool) error {
 	if !options.Has("front") && !force {
 		return nil
 	}
@@ -93,7 +94,7 @@ func neutralinoBuildFront(options *Options, force bool) error {
 	return nil
 }
 
-func neutralinoCopyFront(options *Options) error {
+func neutralinoCopyFront(options *commands.Options) error {
 	if !options.Has("full") {
 		return nil
 	}

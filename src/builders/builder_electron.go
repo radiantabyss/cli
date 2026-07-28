@@ -1,18 +1,19 @@
-package cli
+package builders
 
 import (
 	"errors"
+	"github.com/radiantabyss/cli/src/commands"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 
-	"github.com/radiantabyss/cli/console"
-	"github.com/radiantabyss/cli/support"
+	"github.com/radiantabyss/cli/src/console"
+	"github.com/radiantabyss/cli/src/support"
 )
 
 // ElectronBuilder mirrors Builders\ElectronBuilder.
-func ElectronBuilder(options *Options) error {
+func ElectronBuilder(options *commands.Options) error {
 	electronSetVersion(options)
 
 	if err := electronCopyFront(options); err != nil {
@@ -32,7 +33,7 @@ func ElectronBuilder(options *Options) error {
 
 var reVersionJson = regexp.MustCompile(`"version": ".*?"`)
 
-func electronSetVersion(options *Options) {
+func electronSetVersion(options *commands.Options) {
 	if !options.Has("version") {
 		return
 	}
@@ -44,7 +45,7 @@ func electronSetVersion(options *Options) {
 	_ = support.FilePutContents("package.json", contents)
 }
 
-func electronCopyFront(options *Options) error {
+func electronCopyFront(options *commands.Options) error {
 	console.Log("copying front")
 
 	frontPath := os.Getenv("FRONT_PATH")
@@ -128,7 +129,7 @@ func electronFixSprites() {
 	support.DeleteRecursive("front/sprites.svg")
 }
 
-func electronBuild(options *Options) error {
+func electronBuild(options *commands.Options) error {
 	console.Log("building")
 
 	//use env prod

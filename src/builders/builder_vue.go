@@ -1,21 +1,22 @@
-package cli
+package builders
 
 import (
 	"errors"
+	"github.com/radiantabyss/cli/src/commands"
 	"os"
 	"regexp"
 	"strings"
 
-	"github.com/radiantabyss/cli/support"
+	"github.com/radiantabyss/cli/src/support"
 )
 
 // VueBuilder mirrors Builders\VueBuilder.
-func VueBuilder(options *Options) error {
-	_ = StaticCommand(NewOptions())
-	_ = SassCommand(NewOptions())
+func VueBuilder(options *commands.Options) error {
+	_ = commands.StaticCommand(commands.NewOptions())
+	_ = commands.SassCommand(commands.NewOptions())
 
 	if !options.Has("skip-sprites") {
-		_ = SpriteCommand(NewOptions())
+		_ = commands.SpriteCommand(commands.NewOptions())
 	}
 
 	if err := vueBuild(options); err != nil {
@@ -31,14 +32,16 @@ func VueBuilder(options *Options) error {
 	return nil
 }
 
-func vueBuild(options *Options) error {
+func vueBuild(options *commands.Options) error {
 	if options.Has("skip-build") {
 		return nil
 	}
 
-	//copy static for npx vite build
+	//copy static for npx vite build, skipping symlinks so vite doesn't
+	//dereference symlinked asset dirs (e.g. uploads) into real folders.
+	//the symlinks get recreated straight into dist by vueCopyStatic below.
 	support.EmptyDirRecursive("public")
-	_ = support.CopyRecursive("static", "public")
+	_ = support.CopyRecursiveSkipSymlinks("static", "public")
 
 	if options.Has("full") {
 		support.ShellExec("npm install")
@@ -100,6 +103,9 @@ func vueHtaccess() {
 }
 
 func vueCopyStatic() {
+	//copies static into the built dist: real files overwrite vite's copies,
+	//and symlinks (excluded from public above) are created here as symlinks.
+	//dist then becomes release via vuePublish, so release/<link> is a symlink.
 	_ = support.CopyRecursive("static", "dist")
 }
 
@@ -122,7 +128,7 @@ func vueErrorPage() {
 	_ = support.FilePutContents("dist/404.php", contents)
 }
 
-func vuePublish(options *Options) {
+func vuePublish(options *commands.Options) {
 	if options.Has("skip-build") || options.Has("skip-publish") {
 		return
 	}

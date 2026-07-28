@@ -1,4 +1,4 @@
-package cli
+package commands
 
 // Options mirrors the parsed $options array from Artisan::parseArgv():
 // positional arguments plus --name / --name=value flags.
@@ -22,7 +22,7 @@ func (o *Options) Get(name string) string {
 	return o.Flags[name]
 }
 
-// Positional mirrors $options[i] ?? ''.
+// Positional mirrors $options[i] ?? ”.
 func (o *Options) Positional(i int) string {
 	if i < len(o.Args) {
 		return o.Args[i]

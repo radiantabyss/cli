@@ -1,37 +1,50 @@
-// Package cli mirrors src/Artisan.php plus the Commands, Builders and
-// Publishers namespaces.
+// Package cli mirrors src/Artisan.php — command parsing and dispatch. It wires
+// the builders and publishers into the commands package's registries at
+// startup (breaking the commands<->builders import cycle).
 package cli
 
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 
-	"github.com/radiantabyss/cli/console"
-	"github.com/radiantabyss/cli/support"
+	"github.com/radiantabyss/cli/src/builders"
+	"github.com/radiantabyss/cli/src/commands"
+	"github.com/radiantabyss/cli/src/console"
+	"github.com/radiantabyss/cli/src/publishers"
+	"github.com/radiantabyss/cli/src/support"
 )
 
-type commandFunc func(*Options) error
-
-var commands = map[string]commandFunc{
-	"boilerplate":     BoilerplateCommand,
-	"build":           BuildCommand,
-	"build-cli":       BuildCliCommand,
-	"crud":            CrudCommand,
-	"help":            HelpCommand,
-	"lang":            LangCommand,
-	"publish":         PublishCommand,
-	"publish-sources": PublishSourcesCommand,
-	"sass":            SassCommand,
-	"sprite":          SpriteCommand,
-	"static":          StaticCommand,
-	"version":         VersionCommand,
+var commandMap = map[string]func(*commands.Options) error{
+	"boilerplate":     commands.BoilerplateCommand,
+	"build":           commands.BuildCommand,
+	"build-cli":       commands.BuildCliCommand,
+	"crud":            commands.CrudCommand,
+	"help":            commands.HelpCommand,
+	"lang":            commands.LangCommand,
+	"publish":         commands.PublishCommand,
+	"publish-sources": commands.PublishSourcesCommand,
+	"sass":            commands.SassCommand,
+	"sprite":          commands.SpriteCommand,
+	"static":          commands.StaticCommand,
+	"version":         commands.VersionCommand,
 }
 
 var commandsWithoutRaEnv = []string{"build-cli", "boilerplate", "bundle", "publish-sources"}
+
+func init() {
+	//register builders/publishers so commands.BuildCommand / PublishCommand can
+	//resolve them by name without a compile-time dependency (mirrors PHP's
+	//dynamic \RA\CLI\Builders\... class resolution)
+	commands.BuilderRegistry["vue"] = builders.VueBuilder
+	commands.BuilderRegistry["electron"] = builders.ElectronBuilder
+	commands.BuilderRegistry["neutralino"] = builders.NeutralinoBuilder
+	commands.BuilderRegistry["vuetralino"] = builders.VuetralinoBuilder
+
+	commands.PublisherRegistry["electron"] = publishers.ElectronPublisher
+}
 
 // Run mirrors Artisan::run().
 func Run(argv []string) {
@@ -41,7 +54,7 @@ func Run(argv []string) {
 		_ = os.Chdir(cwd)
 	}
 
-	fn, ok := commands[command]
+	fn, ok := commandMap[command]
 	if !ok {
 		console.Error("Command doesn't exist.")
 		return
@@ -63,9 +76,9 @@ func Run(argv []string) {
 var reFlagValue = regexp.MustCompile(`--(.+)=(.+)`)
 var reFlag = regexp.MustCompile(`--(.+)`)
 
-func parseArgv(argv []string) (string, *Options) {
+func parseArgv(argv []string) (string, *commands.Options) {
 	command := ""
-	options := NewOptions()
+	options := commands.NewOptions()
 
 	for i, a := range argv {
 		if i == 0 {
@@ -127,11 +140,4 @@ func setProjectType() {
 	}
 
 	_ = os.Setenv("PROJECT_TYPE", projectType)
-}
-
-// isDevScript mirrors the in_array($_SERVER['SCRIPT_NAME'], ['a', 'artisan'])
-// checks used by BoilerplateCommand for local testing.
-func isDevScript() bool {
-	name := strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe")
-	return name == "a" || name == "artisan"
 }

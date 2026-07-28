@@ -23,11 +23,14 @@ current directory.
 ## Layout
 
 - `main.go` — entrypoint
-- `cli/` — command dispatch, commands, builders, publishers
-- `console/` — colored output
-- `support/` — filesystem/string/shell helpers
-- `config/` — static bundle config
-- `crud/` — CRUD scaffolding generator + embedded templates
+- `src/cli/` — arg parsing + command dispatch (Artisan equivalent)
+- `src/commands/` — the commands (+ `Options` type)
+- `src/builders/` — build targets (vue, electron, neutralino, vuetralino)
+- `src/publishers/` — publish targets (electron)
+- `src/crud/` — CRUD scaffolding generator + embedded templates
+- `src/console/` — colored output
+- `src/support/` — filesystem/string/shell helpers
+- `src/config/` — static bundle config
 
 
 build for linux on windows:

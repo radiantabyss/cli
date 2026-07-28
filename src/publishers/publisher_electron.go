@@ -1,17 +1,18 @@
-package cli
+package publishers
 
 import (
+	"github.com/radiantabyss/cli/src/commands"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 
-	"github.com/radiantabyss/cli/support"
+	"github.com/radiantabyss/cli/src/support"
 )
 
 // ElectronPublisher mirrors Publishers\ElectronPublisher.
-func ElectronPublisher(options *Options) error {
+func ElectronPublisher(options *commands.Options) error {
 	//set app name
 	name := electronPublisherName()
 

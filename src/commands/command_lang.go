@@ -1,4 +1,4 @@
-package cli
+package commands
 
 import (
 	"bytes"
@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/radiantabyss/cli/console"
-	"github.com/radiantabyss/cli/support"
+	"github.com/radiantabyss/cli/src/console"
+	"github.com/radiantabyss/cli/src/support"
 )
 
 // LangCommand mirrors Commands\LangCommand.

@@ -44,7 +44,13 @@ func vuetralinoBuild(options *commands.Options) error {
 		support.ShellExec("npm install")
 	}
 
-	support.ShellExec("npx vite build")
+	viteBuildCommand := "npx vite build"
+
+	if env := options.Get("env"); env != "" {
+		viteBuildCommand += " --mode=" + env
+	}
+
+	support.ShellExec(viteBuildCommand)
 
 	if !support.FileExists("dist") {
 		return errors.New("Vue build failed.")

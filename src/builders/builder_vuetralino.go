@@ -12,11 +12,12 @@ func VuetralinoBuilder(options *commands.Options) error {
 	_ = support.CopyRecursive("static", "public")
 
 	_ = commands.StaticCommand(commands.NewOptions())
-	_ = commands.SassCommand(commands.NewOptions())
 
 	if !options.Has("skip-sprites") {
 		_ = commands.SpriteCommand(commands.NewOptions())
 	}
+
+	_ = commands.SassCommand(commands.NewOptions())
 
 	if err := vuetralinoBuild(options); err != nil {
 		return err
@@ -28,12 +29,16 @@ func VuetralinoBuilder(options *commands.Options) error {
 }
 
 func vuetralinoBuild(options *commands.Options) error {
-	//copy static for npx vite build, skipping symlinks so vite doesn't
-	//dereference symlinked asset dirs into real folders. empty public first so
-	//no symlinks staged by StaticCommand/SpriteCommand survive into the build;
-	//symlinks are recreated into dist by the static->dist copy afterwards.
+	//strip symlinks out of static before building so `vite build` never
+	//dereferences a symlinked asset dir into a real folder. they're restored in
+	//static (source) via defer and recreated in dist (build output) on success.
+	symlinks := support.CollectSymlinks("static")
+	support.RemoveSymlinks("static", symlinks)
+	defer support.CreateSymlinks("static", symlinks)
+
+	//copy static for npx vite build
 	support.EmptyDirRecursive("public")
-	_ = support.CopyRecursiveSkipSymlinks("static", "public")
+	_ = support.CopyRecursive("static", "public")
 
 	if options.Has("full") {
 		support.ShellExec("npm install")
@@ -44,6 +49,9 @@ func vuetralinoBuild(options *commands.Options) error {
 	if !support.FileExists("dist") {
 		return errors.New("Vue build failed.")
 	}
+
+	//recreate the symlinks in the build output as symlinks
+	support.CreateSymlinks("dist", symlinks)
 
 	return nil
 }

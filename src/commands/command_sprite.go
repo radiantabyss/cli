@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/radiantabyss/cli/src/support"
@@ -12,6 +13,7 @@ import (
 
 // SpriteCommand mirrors Commands\SpriteCommand.
 func SpriteCommand(options *Options) error {
+	spritePng()
 	spriteSvg()
 	_ = support.CopyRecursive("static", "public")
 	return nil
@@ -23,9 +25,7 @@ var reSvgTag = regexp.MustCompile(`<svg.*?>`)
 var reSpriteVersion = regexp.MustCompile(`VUE_APP_SPRITE_VERSION=.*?\n`)
 
 func spriteSvg() {
-	support.ShellExec("npx svg-sprite-generate -d sprites/svgs -o static/sprites.svg")
-
-	sprites := support.FileGetContents("static/sprites.svg")
+	sprites := buildSvgSprite()
 
 	//stroke/fill to currentColor unless the value contains "none"
 	sprites = reStroke.ReplaceAllStringFunc(sprites, func(m string) string {
@@ -87,10 +87,104 @@ func spriteSvg() {
 		}
 	}
 
-	_ = support.FilePutContents("static/sprites.svg", `<svg xmlns="http://www.w3.org/2000/svg">`+sprites+`</svg>`)
+	finalSprite := dedupeSvgAttrs(`<svg xmlns="http://www.w3.org/2000/svg">` + sprites + `</svg>`)
+	_ = support.FilePutContents("static/sprites.svg", finalSprite)
 
 	//update env file
 	envContents := support.FileGetContents(".env")
 	envContents = reSpriteVersion.ReplaceAllLiteralString(envContents, "VUE_APP_SPRITE_VERSION="+support.RandomString(10)+"\n")
 	_ = support.FilePutContents(".env", envContents)
+}
+
+var reSvgOpen = regexp.MustCompile(`<svg[^>]*>`)
+var reSvgViewBox = regexp.MustCompile(`viewBox="([^"]*)"`)
+var reSvgWidth = regexp.MustCompile(`width="([0-9.]+)`)
+var reSvgHeight = regexp.MustCompile(`height="([0-9.]+)`)
+var reSvgCloseTrail = regexp.MustCompile(`(?s)</svg>\s*$`)
+var reSvgComment = regexp.MustCompile(`(?s)<!--.*?-->`)
+
+// buildSvgSprite combines sprites/svgs/*.svg into one <symbol> sprite natively
+// (replaces the svg-sprite-generate tool). It produces the same intermediate the
+// post-processing in spriteSvg expects: each source's inner markup wrapped in a
+// <symbol id="<file>" viewBox="..."> element, inside an xmlns'd <svg> wrapper.
+func buildSvgSprite() string {
+	entries, _ := os.ReadDir(filepath.Join(support.Cwd(), "sprites/svgs"))
+
+	var names []string
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".svg") {
+			names = append(names, e.Name())
+		}
+	}
+	sort.Strings(names)
+
+	var symbols strings.Builder
+	for _, name := range names {
+		contents := support.FileGetContents("sprites/svgs/" + name)
+
+		//opening <svg ...> tag (single line, like the sources)
+		open := reSvgOpen.FindString(contents)
+		if open == "" {
+			continue
+		}
+
+		//viewBox, falling back to width/height
+		viewBox := ""
+		if m := reSvgViewBox.FindStringSubmatch(open); m != nil {
+			viewBox = m[1]
+		} else if w := reSvgWidth.FindStringSubmatch(open); w != nil {
+			if h := reSvgHeight.FindStringSubmatch(open); h != nil {
+				viewBox = "0 0 " + w[1] + " " + h[1]
+			}
+		}
+
+		//inner markup: between the opening tag and the closing </svg>, minus comments
+		inner := contents[strings.Index(contents, open)+len(open):]
+		inner = reSvgCloseTrail.ReplaceAllString(inner, "")
+		inner = reSvgComment.ReplaceAllString(inner, "")
+		inner = strings.TrimSpace(inner)
+
+		id := strings.TrimSuffix(name, ".svg")
+		symbols.WriteString(`<symbol id="` + id + `"`)
+		if viewBox != "" {
+			symbols.WriteString(` viewBox="` + viewBox + `"`)
+		}
+		symbols.WriteString(`>` + inner + `</symbol>` + "\n")
+	}
+
+	return `<?xml version="1.0" encoding="utf-8"?>` + "\n" +
+		`<svg xmlns="http://www.w3.org/2000/svg">` + "\n" +
+		symbols.String() +
+		`</svg>`
+}
+
+// an element open/self-closing tag: `<name ...attrs...>`; quoted values are
+// consumed whole so a `>` inside an attribute value doesn't end the match early.
+var reSvgElement = regexp.MustCompile(`<[a-zA-Z][\w:.-]*(?:"[^"]*"|'[^']*'|[^>"'])*>`)
+
+// a single name="value" / name='value' attribute.
+var reSvgAttr = regexp.MustCompile(`[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*')`)
+var reSvgAttrName = regexp.MustCompile(`^[\w:.-]+`)
+
+// dedupeSvgAttrs removes duplicate attributes (keeping the first, as an HTML
+// parser would) from every element tag in the sprite. A repeated attribute is a
+// fatal XML error, and the sprite is served as an external file parsed as strict
+// XML by `<use href="sprites.svg#id">`, so one duplicate in any source icon would
+// drop every symbol after it. Messy source SVGs — and the fill/stroke ->
+// currentColor rewrite collapsing two colors into two identical values — can
+// produce e.g. stroke="currentColor" twice; this keeps the output valid XML.
+func dedupeSvgAttrs(svg string) string {
+	return reSvgElement.ReplaceAllStringFunc(svg, func(tag string) string {
+		seen := map[string]bool{}
+
+		return reSvgAttr.ReplaceAllStringFunc(tag, func(attr string) string {
+			name := reSvgAttrName.FindString(attr)
+			if seen[name] {
+				return "" //drop the repeat
+			}
+
+			seen[name] = true
+			return attr
+		})
+	})
 }

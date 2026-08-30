@@ -102,18 +102,72 @@ func EmptyDirRecursive(directory string) {
 // CopyRecursive mirrors copy_recursive() — copies files, directories and
 // symlinks. An empty dest copies into the current working directory.
 func CopyRecursive(source, dest string) error {
-	return copyRecursive(resolve(source), resolve(dest), false)
+	return copyRecursive(resolve(source), resolve(dest))
 }
 
-// CopyRecursiveSkipSymlinks copies like CopyRecursive but leaves symlinks out
-// entirely. Used to stage static/ into public/ before `vite build`, so vite
-// never dereferences a symlinked asset dir (e.g. uploads) into a real folder.
-// The symlinks are recreated straight into dist/ afterwards by CopyRecursive.
-func CopyRecursiveSkipSymlinks(source, dest string) error {
-	return copyRecursive(resolve(source), resolve(dest), true)
+// Symlink is a symlink discovered under a root: RelPath is relative to that
+// root and Target is the link's destination (its os.Readlink value).
+type Symlink struct {
+	RelPath string
+	Target  string
 }
 
-func copyRecursive(source, dest string, skipSymlinks bool) error {
+// CollectSymlinks walks root and returns every symlink found under it. It does
+// not follow symlinks, so a symlinked directory is recorded, never descended.
+func CollectSymlinks(root string) []Symlink {
+	base := resolve(root)
+
+	var links []Symlink
+	_ = filepath.WalkDir(base, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+
+		if d.Type()&fs.ModeSymlink != 0 {
+			target, lerr := os.Readlink(path)
+			if lerr != nil {
+				return nil
+			}
+
+			rel, rerr := filepath.Rel(base, path)
+			if rerr != nil {
+				return nil
+			}
+
+			links = append(links, Symlink{RelPath: rel, Target: target})
+		}
+
+		return nil
+	})
+
+	return links
+}
+
+// RemoveSymlinks unlinks the given links from under root, removing only the
+// links themselves (never their targets).
+func RemoveSymlinks(root string, links []Symlink) {
+	base := resolve(root)
+
+	for _, l := range links {
+		_ = os.Remove(filepath.Join(base, l.RelPath))
+	}
+}
+
+// CreateSymlinks recreates the given links under root. Anything already at a
+// link's path (a real dir left by a dereferencing build, a file, or a stale
+// link) is removed first so the symlink can take its place.
+func CreateSymlinks(root string, links []Symlink) {
+	base := resolve(root)
+
+	for _, l := range links {
+		dest := filepath.Join(base, l.RelPath)
+		_ = os.RemoveAll(dest)
+		_ = os.MkdirAll(filepath.Dir(dest), 0777)
+		_ = os.Symlink(l.Target, dest)
+	}
+}
+
+func copyRecursive(source, dest string) error {
 	info, err := os.Lstat(source)
 	if err != nil {
 		return err
@@ -121,10 +175,6 @@ func copyRecursive(source, dest string, skipSymlinks bool) error {
 
 	//check for symlinks
 	if info.Mode()&os.ModeSymlink != 0 {
-		if skipSymlinks {
-			return nil
-		}
-
 		target, err := os.Readlink(source)
 		if err != nil {
 			return err
@@ -135,8 +185,7 @@ func copyRecursive(source, dest string, skipSymlinks bool) error {
 		}
 
 		//RemoveAll (not Remove) so a symlink can replace an existing real
-		//directory at dest — e.g. one that `vite build` created by
-		//dereferencing this symlink when it copied public/ into dist/.
+		//directory at dest — e.g. one a dereferencing build left behind.
 		//RemoveAll on a symlink removes only the link, never the target.
 		_ = os.RemoveAll(dest)
 		return os.Symlink(target, dest)
@@ -165,7 +214,7 @@ func copyRecursive(source, dest string, skipSymlinks bool) error {
 	}
 
 	for _, entry := range entries {
-		if err := copyRecursive(filepath.Join(source, entry.Name()), filepath.Join(dest, entry.Name()), skipSymlinks); err != nil {
+		if err := copyRecursive(filepath.Join(source, entry.Name()), filepath.Join(dest, entry.Name())); err != nil {
 			return err
 		}
 	}

@@ -13,11 +13,12 @@ import (
 // VueBuilder mirrors Builders\VueBuilder.
 func VueBuilder(options *commands.Options) error {
 	_ = commands.StaticCommand(commands.NewOptions())
-	_ = commands.SassCommand(commands.NewOptions())
 
 	if !options.Has("skip-sprites") {
 		_ = commands.SpriteCommand(commands.NewOptions())
 	}
+
+	_ = commands.SassCommand(commands.NewOptions())
 
 	if err := vueBuild(options); err != nil {
 		return err
@@ -27,6 +28,7 @@ func VueBuilder(options *commands.Options) error {
 	vueHtaccess()
 	vueCopyStatic()
 	vueErrorPage()
+	vueIndexPhp()
 	vuePublish(options)
 
 	return nil
@@ -37,11 +39,17 @@ func vueBuild(options *commands.Options) error {
 		return nil
 	}
 
-	//copy static for npx vite build, skipping symlinks so vite doesn't
-	//dereference symlinked asset dirs (e.g. uploads) into real folders.
-	//the symlinks get recreated straight into dist by vueCopyStatic below.
+	//strip symlinks out of static before building so `vite build` never
+	//dereferences a symlinked asset dir (e.g. uploads) into a real folder full
+	//of copied files. they're restored in static (source) via defer and
+	//recreated in dist (build output) once the build succeeds.
+	symlinks := support.CollectSymlinks("static")
+	support.RemoveSymlinks("static", symlinks)
+	defer support.CreateSymlinks("static", symlinks)
+
+	//copy static for npx vite build
 	support.EmptyDirRecursive("public")
-	_ = support.CopyRecursiveSkipSymlinks("static", "public")
+	_ = support.CopyRecursive("static", "public")
 
 	if options.Has("full") {
 		support.ShellExec("npm install")
@@ -58,6 +66,9 @@ func vueBuild(options *commands.Options) error {
 	if !support.FileExists("dist") {
 		return errors.New("Vue build failed.")
 	}
+
+	//recreate the symlinks in the build output as symlinks
+	support.CreateSymlinks("dist", symlinks)
 
 	return nil
 }
@@ -109,9 +120,10 @@ func vueHtaccess() {
 }
 
 func vueCopyStatic() {
-	//copies static into the built dist: real files overwrite vite's copies,
-	//and symlinks (excluded from public above) are created here as symlinks.
-	//dist then becomes release via vuePublish, so release/<link> is a symlink.
+	//copies static into the built dist: real files overwrite vite's copies, and
+	//the symlinks restored in static are recreated in dist as symlinks (matching
+	//the ones vueBuild already made). dist then becomes release via vuePublish,
+	//so release/<link> stays a symlink.
 	_ = support.CopyRecursive("static", "dist")
 }
 
@@ -132,6 +144,19 @@ func vueErrorPage() {
 
 	contents = strings.ReplaceAll(contents, "<div id=app></div>", replaced)
 	_ = support.FilePutContents("dist/404.php", contents)
+}
+
+func vueIndexPhp() {
+	//rename the built entry to index.php so the server treats it as a dynamic
+	//(uncached) document. index.html sits at a fixed URL (/) that never changes
+	//between builds, so browsers/proxies cache it and keep serving stale hashed
+	//asset references after a new build; a .php entry isn't cached by default.
+	//When ssr-env.php exists vueSsr already renamed it, so this is a no-op then.
+	if !support.FileExists("dist/index.html") {
+		return
+	}
+
+	_ = support.Rename("dist/index.html", "dist/index.php")
 }
 
 func vuePublish(options *commands.Options) {

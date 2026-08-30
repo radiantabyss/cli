@@ -69,10 +69,16 @@ func TestCopyRecursiveSymlinkReplacesDir(t *testing.T) {
 	}
 }
 
-// TestCopyRecursiveSkipSymlinks verifies the pre-vite staging copy: real files
-// are copied, symlinks are omitted entirely (so vite can't dereference them).
-func TestCopyRecursiveSkipSymlinks(t *testing.T) {
+// TestCollectRemoveCreateSymlinks verifies the pre/post-vite symlink dance:
+// symlinks are collected and stripped from static (so vite can't dereference
+// them), then recreated verbatim in the build output.
+func TestCollectRemoveCreateSymlinks(t *testing.T) {
 	root := t.TempDir()
+	cwd, _ := os.Getwd()
+	if err := os.Chdir(root); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chdir(cwd)
 
 	target := filepath.Join(root, "uploads_target")
 	if err := os.MkdirAll(target, 0777); err != nil {
@@ -82,29 +88,63 @@ func TestCopyRecursiveSkipSymlinks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	src := filepath.Join(root, "static")
-	if err := os.MkdirAll(src, 0777); err != nil {
+	if err := os.MkdirAll("static/nested", 0777); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(src, "sprites.svg"), []byte("<svg/>"), 0666); err != nil {
+	if err := os.WriteFile("static/sprites.svg", []byte("<svg/>"), 0666); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(target, filepath.Join(src, "uploads")); err != nil {
+	if err := os.Symlink(target, filepath.Join(root, "static", "uploads")); err != nil {
 		t.Skipf("symlinks not permitted on this host: %v", err)
 	}
-
-	dest := filepath.Join(root, "public")
-	if err := CopyRecursiveSkipSymlinks(src, dest); err != nil {
-		t.Fatalf("CopyRecursiveSkipSymlinks: %v", err)
+	//a nested symlink to prove relative paths are preserved
+	if err := os.Symlink(target, filepath.Join(root, "static", "nested", "link")); err != nil {
+		t.Fatal(err)
 	}
 
-	//real file copied
-	if b, err := os.ReadFile(filepath.Join(dest, "sprites.svg")); err != nil || string(b) != "<svg/>" {
-		t.Fatalf("real file not copied: b=%q err=%v", b, err)
+	//collect + remove: static loses its symlinks, keeps real files
+	links := CollectSymlinks("static")
+	if len(links) != 2 {
+		t.Fatalf("expected 2 symlinks, got %d: %+v", len(links), links)
+	}
+	RemoveSymlinks("static", links)
+	if _, err := os.Lstat("static/uploads"); !os.IsNotExist(err) {
+		t.Fatalf("static/uploads should be stripped, err=%v", err)
+	}
+	if _, err := os.Lstat("static/nested/link"); !os.IsNotExist(err) {
+		t.Fatalf("static/nested/link should be stripped, err=%v", err)
+	}
+	if b, err := os.ReadFile("static/sprites.svg"); err != nil || string(b) != "<svg/>" {
+		t.Fatalf("real file must survive stripping: b=%q err=%v", b, err)
 	}
 
-	//symlink must NOT exist at all (neither as link nor as dereferenced dir)
-	if _, err := os.Lstat(filepath.Join(dest, "uploads")); !os.IsNotExist(err) {
-		t.Fatalf("uploads should have been skipped entirely, got err=%v", err)
+	//recreate in a fresh build output; a stale real dir must be replaced by a link
+	if err := os.MkdirAll("dist/uploads", 0777); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("dist/uploads/stale.txt", []byte("stale"), 0666); err != nil {
+		t.Fatal(err)
+	}
+	CreateSymlinks("dist", links)
+
+	for _, rel := range []string{"uploads", "nested/link"} {
+		info, err := os.Lstat(filepath.Join("dist", rel))
+		if err != nil {
+			t.Fatalf("dist/%s missing: %v", rel, err)
+		}
+		if info.Mode()&os.ModeSymlink == 0 {
+			t.Fatalf("dist/%s is not a symlink (mode %v)", rel, info.Mode())
+		}
+		if got, _ := os.Readlink(filepath.Join("dist", rel)); got != target {
+			t.Fatalf("dist/%s points at %q, want %q", rel, got, target)
+		}
+	}
+
+	//the stale real dir/file must be gone, real target reachable through the link
+	if _, err := os.Stat("dist/uploads/stale.txt"); !os.IsNotExist(err) {
+		t.Fatalf("stale file still present: err=%v", err)
+	}
+	if b, err := os.ReadFile("dist/uploads/big.bin"); err != nil || string(b) != "payload" {
+		t.Fatalf("target not reachable through recreated link: b=%q err=%v", b, err)
 	}
 }

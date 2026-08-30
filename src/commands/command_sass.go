@@ -16,6 +16,12 @@ func SassCommand(options *Options) error {
 	contents := "@import \"abstracts/settings\";\n" +
 		"@import \"abstracts/mixins\";\n"
 
+	//generated image sprite classes, imported explicitly right after the
+	//abstracts base so hand-written components can override them
+	if support.FileExists("app/Sass/abstracts/_image-sprites.scss") {
+		contents += "@import \"abstracts/image-sprites\";\n"
+	}
+
 	files := support.GetFilesRecursive("app/Sass")
 	currentFolder := ""
 
@@ -23,6 +29,7 @@ func SassCommand(options *Options) error {
 		"app.scss":                 true,
 		"abstracts/_settings.scss": true,
 		"abstracts/_mixins.scss":   true,
+		"abstracts/_image-sprites.scss":    true, //imported explicitly above
 	}
 
 	normalize := func(file string) string {

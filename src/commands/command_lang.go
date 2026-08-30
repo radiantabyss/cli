@@ -79,16 +79,25 @@ func LangCommand(options *Options) error {
 
 var reLangScss = regexp.MustCompile(`\.scss`)
 var reLangCurly = regexp.MustCompile(`\{\{`)
-var langTermRegexes = []*regexp.Regexp{
-	regexp.MustCompile(`__\('(.*?)'\)`),    // __() function
-	regexp.MustCompile(`(?s)<t>(.*?)</t>`), // <t> tags
-}
+var reLangTag = regexp.MustCompile(`(?s)<t>(.*?)</t>`)              // <t> tags
+var reLangPureLiteral = regexp.MustCompile(`^'((?:\\.|[^'\\])*)'$`) // a first arg that is a single quoted string literal
 
 func langTerms() []string {
 	files := support.GetFilesRecursive("app")
 
 	var terms []string
 	seen := map[string]bool{}
+
+	add := func(term string) {
+		//ignore terms with double curly braces
+		if reLangCurly.MatchString(term) {
+			return
+		}
+		if !seen[term] {
+			seen[term] = true
+			terms = append(terms, term)
+		}
+	}
 
 	for _, file := range files {
 		//ignore scss files
@@ -100,24 +109,106 @@ func langTerms() []string {
 		if err != nil {
 			continue
 		}
+		src := string(contents)
 
-		for _, regex := range langTermRegexes {
-			for _, match := range regex.FindAllStringSubmatch(string(contents), -1) {
-				//ignore terms with double curly braces
-				if reLangCurly.MatchString(match[1]) {
-					continue
-				}
-
-				term := strings.ReplaceAll(match[1], "\\'", "'")
-				if !seen[term] {
-					seen[term] = true
-					terms = append(terms, term)
-				}
+		//__() calls: capture the whole first argument. if it's a single quoted
+		//literal use its unescaped inner text (keeping existing keys stable);
+		//otherwise (concatenations, function calls) keep the expression verbatim.
+		for _, arg := range langFirstArgs(src) {
+			if m := reLangPureLiteral.FindStringSubmatch(arg); m != nil {
+				add(strings.ReplaceAll(m[1], "\\'", "'"))
+			} else {
+				add(arg)
 			}
+		}
+
+		//<t> tags
+		for _, match := range reLangTag.FindAllStringSubmatch(src, -1) {
+			add(strings.ReplaceAll(match[1], "\\'", "'"))
 		}
 	}
 
 	return terms
+}
+
+// langFirstArgs returns the verbatim first argument of every __( ... ) call in
+// src. It is paren- and string-aware, so commas inside nested calls or string
+// literals don't terminate the argument.
+func langFirstArgs(src string) []string {
+	var args []string
+
+	for i := 0; i+3 <= len(src); i++ {
+		if src[i] != '_' || src[i+1] != '_' || src[i+2] != '(' {
+			continue
+		}
+
+		//require a word boundary before __ so we don't match the tail of a
+		//longer identifier (e.g. foo__().
+		if i > 0 && isLangWordByte(src[i-1]) {
+			continue
+		}
+
+		if arg, ok := langScanArg(src, i+3); ok {
+			args = append(args, strings.TrimSpace(arg))
+		}
+	}
+
+	return args
+}
+
+// langScanArg scans from pos (just after "__(") and returns the first argument
+// text, up to the top-level comma or the closing paren.
+func langScanArg(src string, pos int) (string, bool) {
+	start := pos
+	depth := 0
+
+	for pos < len(src) {
+		switch src[pos] {
+		case '\'':
+			pos = langSkipString(src, pos, '\'')
+			continue
+		case '"':
+			pos = langSkipString(src, pos, '"')
+			continue
+		case '(':
+			depth++
+		case ')':
+			if depth == 0 {
+				return src[start:pos], true
+			}
+			depth--
+		case ',':
+			if depth == 0 {
+				return src[start:pos], true
+			}
+		}
+		pos++
+	}
+
+	return "", false
+}
+
+// langSkipString returns the index just past a quote-delimited string beginning
+// at src[pos] (the opening quote), honoring backslash escapes.
+func langSkipString(src string, pos int, quote byte) int {
+	pos++ //opening quote
+
+	for pos < len(src) {
+		if src[pos] == '\\' {
+			pos += 2
+			continue
+		}
+		if src[pos] == quote {
+			return pos + 1
+		}
+		pos++
+	}
+
+	return pos
+}
+
+func isLangWordByte(b byte) bool {
+	return b == '_' || (b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
 }
 
 func langLangs(langFilesPath string) []string {

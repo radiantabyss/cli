@@ -15,7 +15,6 @@ import (
 func SpriteCommand(options *Options) error {
 	spritePng()
 	spriteSvg()
-	_ = support.CopyRecursive("static", "public")
 	return nil
 }
 
@@ -88,7 +87,7 @@ func spriteSvg() {
 	}
 
 	finalSprite := dedupeSvgAttrs(`<svg xmlns="http://www.w3.org/2000/svg">` + sprites + `</svg>`)
-	_ = support.FilePutContents("static/sprites.svg", finalSprite)
+	_ = support.FilePutContents("public/sprites.svg", finalSprite)
 
 	//update env file
 	envContents := support.FileGetContents(".env")

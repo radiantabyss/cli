@@ -20,7 +20,6 @@ import (
 var commandMap = map[string]func(*commands.Options) error{
 	"boilerplate":     commands.BoilerplateCommand,
 	"build":           commands.BuildCommand,
-	"build-cli":       commands.BuildCliCommand,
 	"crud":            commands.CrudCommand,
 	"help":            commands.HelpCommand,
 	"lang":            commands.LangCommand,
@@ -28,11 +27,10 @@ var commandMap = map[string]func(*commands.Options) error{
 	"publish-sources": commands.PublishSourcesCommand,
 	"sass":            commands.SassCommand,
 	"sprite":          commands.SpriteCommand,
-	"static":          commands.StaticCommand,
 	"version":         commands.VersionCommand,
 }
 
-var commandsWithoutRaEnv = []string{"build-cli", "boilerplate", "bundle", "publish-sources"}
+var commandsWithoutRaEnv = []string{"boilerplate", "bundle", "publish-sources"}
 
 func init() {
 	//register builders/publishers so commands.BuildCommand / PublishCommand can

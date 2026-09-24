@@ -17,7 +17,7 @@ import (
 
 // LangCommand mirrors Commands\LangCommand.
 func LangCommand(options *Options) error {
-	langFilesPath := "static/lang"
+	langFilesPath := "public/lang"
 	if os.Getenv("PROJECT_TYPE") == "laravel" {
 		langFilesPath = "lang"
 	}
@@ -68,10 +68,6 @@ func LangCommand(options *Options) error {
 				console.Log(term)
 			}
 		}
-	}
-
-	if translate && os.Getenv("PROJECT_TYPE") != "laravel" {
-		_ = StaticCommand(NewOptions())
 	}
 
 	return nil

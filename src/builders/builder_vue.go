@@ -12,8 +12,6 @@ import (
 
 // VueBuilder mirrors Builders\VueBuilder.
 func VueBuilder(options *commands.Options) error {
-	_ = commands.StaticCommand(commands.NewOptions())
-
 	if !options.Has("skip-sprites") {
 		_ = commands.SpriteCommand(commands.NewOptions())
 	}
@@ -26,7 +24,6 @@ func VueBuilder(options *commands.Options) error {
 
 	vueSsr()
 	vueHtaccess()
-	vueCopyStatic()
 	vueErrorPage()
 	vueIndexPhp()
 	vuePublish(options)
@@ -39,17 +36,13 @@ func vueBuild(options *commands.Options) error {
 		return nil
 	}
 
-	//strip symlinks out of static before building so `vite build` never
+	//strip symlinks out of public before building so `vite build` never
 	//dereferences a symlinked asset dir (e.g. uploads) into a real folder full
-	//of copied files. they're restored in static (source) via defer and
+	//of copied files. they're restored in public (source) via defer and
 	//recreated in dist (build output) once the build succeeds.
-	symlinks := support.CollectSymlinks("static")
-	support.RemoveSymlinks("static", symlinks)
-	defer support.CreateSymlinks("static", symlinks)
-
-	//copy static for npx vite build
-	support.EmptyDirRecursive("public")
-	_ = support.CopyRecursive("static", "public")
+	symlinks := support.CollectSymlinks("public")
+	support.RemoveSymlinks("public", symlinks)
+	defer support.CreateSymlinks("public", symlinks)
 
 	if options.Has("full") {
 		support.ShellExec("npm install")
@@ -119,14 +112,6 @@ func vueHtaccess() {
         `)
 }
 
-func vueCopyStatic() {
-	//copies static into the built dist: real files overwrite vite's copies, and
-	//the symlinks restored in static are recreated in dist as symlinks (matching
-	//the ones vueBuild already made). dist then becomes release via vuePublish,
-	//so release/<link> stays a symlink.
-	_ = support.CopyRecursive("static", "dist")
-}
-
 func vueErrorPage() {
 	if !support.FileExists("ssr-env.php") {
 		return
@@ -167,5 +152,4 @@ func vuePublish(options *commands.Options) {
 	_ = support.Rename("release", "release2")
 	_ = support.Rename("dist", "release")
 	support.DeleteRecursive("release2")
-	support.DeleteRecursive("public")
 }

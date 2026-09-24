@@ -33,9 +33,6 @@ func HelpCommand(options *Options) error {
 	fmt.Print(console.Green("sprite") + console.Grey(rep(".", 15)) + console.Normal("Generates sprites. Called automatically when ") + console.Green("build") + console.Normal("ing.") + "\n")
 	fmt.Print("\n")
 
-	fmt.Print(console.Green("static") + console.Grey(rep(".", 15)) + console.Normal("Copies static assets to public folder. Called automatically when ") + console.Green("build") + console.Normal("ing.") + "\n")
-	fmt.Print("\n")
-
 	fmt.Print(console.Green("lang") + console.Grey(rep(".", 17)) + console.Normal("Parses translated text from app and puts them in lang/{lang}.json") + "\n")
 	fmt.Print(rep(" ", 2) + console.Yellow("--translate") + rep(" ", 8) + console.Grey("Translates using DeepL. Requires an api key.") + "\n")
 	fmt.Print("\n")

@@ -9,10 +9,6 @@ import (
 
 // VuetralinoBuilder mirrors Builders\VuetralinoBuilder.
 func VuetralinoBuilder(options *commands.Options) error {
-	_ = support.CopyRecursive("static", "public")
-
-	_ = commands.StaticCommand(commands.NewOptions())
-
 	if !options.Has("skip-sprites") {
 		_ = commands.SpriteCommand(commands.NewOptions())
 	}
@@ -23,22 +19,16 @@ func VuetralinoBuilder(options *commands.Options) error {
 		return err
 	}
 
-	_ = support.CopyRecursive("static", "dist")
-
 	return nil
 }
 
 func vuetralinoBuild(options *commands.Options) error {
-	//strip symlinks out of static before building so `vite build` never
+	//strip symlinks out of public before building so `vite build` never
 	//dereferences a symlinked asset dir into a real folder. they're restored in
-	//static (source) via defer and recreated in dist (build output) on success.
-	symlinks := support.CollectSymlinks("static")
-	support.RemoveSymlinks("static", symlinks)
-	defer support.CreateSymlinks("static", symlinks)
-
-	//copy static for npx vite build
-	support.EmptyDirRecursive("public")
-	_ = support.CopyRecursive("static", "public")
+	//public (source) via defer and recreated in dist (build output) on success.
+	symlinks := support.CollectSymlinks("public")
+	support.RemoveSymlinks("public", symlinks)
+	defer support.CreateSymlinks("public", symlinks)
 
 	if options.Has("full") {
 		support.ShellExec("npm install")

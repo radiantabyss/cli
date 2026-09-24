@@ -89,8 +89,8 @@ func spritePng() {
 	var buf bytes.Buffer
 	_ = png.Encode(&buf, canvas)
 
-	_ = os.MkdirAll(filepath.Join(support.Cwd(), "static/images"), 0777)
-	_ = support.FilePutContents("static/images/sprite.png", buf.String())
+	_ = os.MkdirAll(filepath.Join(support.Cwd(), "public/images"), 0777)
+	_ = support.FilePutContents("public/images/sprite.png", buf.String())
 
 	//cache-bust the background url by the spritesheet's content hash, so it only
 	//changes when the sprites actually change

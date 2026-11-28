@@ -36,23 +36,14 @@ func PublishSourcesCommand(options *Options) error {
 		branches = append(branches, entry.Name())
 	}
 
-	reFatal := regexp.MustCompile(`fatal`)
+	//fetch every tag; they live on the boilerplate commits, not on the base branch
+	support.ShellExec("git fetch origin --tags --force")
 
 	for _, branch := range branches {
-		var version string
-
-		//check if branch exists
-		if !reFatal.MatchString(support.ShellExec("git show-ref --verify --quiet refs/heads/" + branch)) {
-			//branch exists; get its latest version
-			currentVersion := strings.TrimSpace(support.ShellExec("git tag -l"))
-			if currentVersion == "" {
-				currentVersion = "v1.0.0"
-			}
-
-			version = incrementVersion(currentVersion)
-		} else {
-			//branch doesn't exist; create it with an initial version of v1.0.0
-			version = "v1.0.0"
+		//tags are shared by all boilerplate branches, so bump the highest one
+		version := "v1.0.0"
+		if latest := latestVersion(support.ShellExec("git tag -l v*")); latest != nil {
+			version = "v" + strconv.Itoa(latest[0]) + "." + strconv.Itoa(latest[1]) + "." + strconv.Itoa(latest[2]+1)
 		}
 
 		//checkout to a new temporary branch
@@ -67,7 +58,7 @@ func PublishSourcesCommand(options *Options) error {
 
 		//commit changes
 		support.ShellExec("git add .")
-		support.ShellExec("git commit -m '" + version + "'")
+		support.ShellExec("git commit -m \"" + version + "\"")
 
 		//tag this commit
 		support.ShellExec("git tag " + version)
@@ -90,12 +81,36 @@ func PublishSourcesCommand(options *Options) error {
 	return nil
 }
 
-func incrementVersion(version string) string {
-	parts := strings.SplitN(version, ".", 3)
-	if len(parts) < 3 {
-		return version
+// latestVersion returns the highest vX.Y.Z among the given tag lines, or nil.
+func latestVersion(tags string) []int {
+	var latest []int
+	for _, tag := range strings.Fields(tags) {
+		match := reSemverTag.FindStringSubmatch(tag)
+		if match == nil {
+			continue
+		}
+
+		current := make([]int, 3)
+		for i := range current {
+			current[i], _ = strconv.Atoi(match[i+1])
+		}
+
+		if latest == nil || compareVersions(current, latest) > 0 {
+			latest = current
+		}
 	}
 
-	patch, _ := strconv.Atoi(parts[2])
-	return parts[0] + "." + parts[1] + "." + strconv.Itoa(patch+1)
+	return latest
 }
+
+func compareVersions(a, b []int) int {
+	for i := range a {
+		if a[i] != b[i] {
+			return a[i] - b[i]
+		}
+	}
+
+	return 0
+}
+
+var reSemverTag = regexp.MustCompile(`^v(\d+)\.(\d+)\.(\d+)$`)

@@ -2,7 +2,9 @@ package support
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -146,5 +148,56 @@ func TestCollectRemoveCreateSymlinks(t *testing.T) {
 	}
 	if b, err := os.ReadFile("dist/uploads/big.bin"); err != nil || string(b) != "payload" {
 		t.Fatalf("target not reachable through recreated link: b=%q err=%v", b, err)
+	}
+}
+
+// TestCollectRemoveCreateJunctions covers windows junctions (mklink /J): Go
+// reports them as ModeIrregular, not ModeSymlink, so they need their own
+// detection, and must come back as junctions (os.Symlink needs privilege).
+func TestCollectRemoveCreateJunctions(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("junctions are windows-only")
+	}
+
+	root := t.TempDir()
+	cwd, _ := os.Getwd()
+	if err := os.Chdir(root); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chdir(cwd)
+
+	target := filepath.Join(root, "uploads_target")
+	if err := os.MkdirAll(target, 0777); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(target, "big.bin"), []byte("payload"), 0666); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll("public", 0777); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.Command("cmd", "/C", "mklink", "/J", filepath.Join(root, "public", "uploads"), target).Run(); err != nil {
+		t.Fatalf("mklink /J failed: %v", err)
+	}
+
+	links := CollectSymlinks("public")
+	if len(links) != 1 || !links[0].Junction {
+		t.Fatalf("expected 1 junction, got %+v", links)
+	}
+
+	RemoveSymlinks("public", links)
+	if _, err := os.Lstat("public/uploads"); !os.IsNotExist(err) {
+		t.Fatalf("public/uploads should be stripped, err=%v", err)
+	}
+	if _, err := os.Stat(filepath.Join(target, "big.bin")); err != nil {
+		t.Fatalf("junction target must survive stripping: %v", err)
+	}
+
+	CreateSymlinks("public", links)
+	if got, err := os.Readlink("public/uploads"); err != nil || got != target {
+		t.Fatalf("public/uploads not restored as junction: got=%q err=%v", got, err)
+	}
+	if b, err := os.ReadFile("public/uploads/big.bin"); err != nil || string(b) != "payload" {
+		t.Fatalf("target not reachable through restored junction: b=%q err=%v", b, err)
 	}
 }

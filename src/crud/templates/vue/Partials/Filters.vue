@@ -1,6 +1,5 @@
 <script>
 export default {
-    name: 'Filters',
     mixins: [Mixins.Filters],
     data() {
         return {

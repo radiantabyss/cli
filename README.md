@@ -11,14 +11,36 @@ From this folder:
 go run ./build
 ```
 
-This builds for the OS you're on (`dist/ra.exe` on Windows, `dist/ra` elsewhere).
-To cross-compile, pass the target OS (`windows`, `linux` or `darwin`):
+This builds this machine's binary into `dist/ra.exe` (Windows) or `dist/ra`, and
+every release platform into `dist/release/`: `ra-<os>-<arch>[.exe]` for
+windows, linux and darwin on amd64 and arm64, plus `checksums.txt` (sha256).
+
+For a quick build of only this machine's binary:
 
 ```bash
-go run ./build linux
+go run ./build --native
 ```
 
 Put `dist/` on your `PATH` (or point your existing `ra` shim at the binary).
+
+## Releasing
+
+1. Bump `Version` in `src/commands/command_version.go` and commit it.
+2. Tag the commit `v<Version>` (e.g. `v1.2.2`) and push the tag:
+
+   ```bash
+   git tag v1.2.2
+   git push origin v1.2.2
+   ```
+
+The `Release` workflow (`.github/workflows/release.yml`) then checks that the
+tag matches `Version`, runs `go run ./build` and creates the GitHub release with
+every file from `dist/release/`, `checksums.txt` included.
+
+`ra update` reads the latest release, downloads the asset for its own OS and
+architecture, checks it against `checksums.txt` and swaps it in for the running
+binary. The old binary is kept as `ra.exe.old` / `ra.old` until the next run
+(Windows can't delete a running exe), then removed.
 
 ## Commands
 
@@ -35,7 +57,29 @@ and `publish-sources` require a `.ra` env file in the current directory.
 | `crud` | Scaffolds CRUD files |
 | `boilerplate` | Copies an RA boilerplate into the current folder |
 | `publish-sources` | Publishes each boilerplate in `../sources` to its own versioned git branch |
+| `update` | Updates `ra` to the latest GitHub release |
 | `version` | Prints the CLI version |
+
+## Publishing a Tauri app
+
+With `PUBLISHER=tauri`, `ra publish` (run from the Tauri project's root) uploads
+the current version's release builds over `scp`: every
+`target/release/bundle/*/{productName}_{version}_*` file, i.e. whatever this
+machine built (NSIS installer + portable zip on Windows, AppImage + deb on Linux),
+with their updater `.sig` files. The name and version come from
+`src-tauri/tauri.release.conf.json`, or `src-tauri/tauri.conf.json` without one.
+
+`scp` comes with Windows 10/11 (the OpenSSH Client feature), Linux and macOS.
+All of these are required in `.ra`:
+
+```
+PUBLISHER=tauri
+PUBLISHER_SSH_USER=root
+PUBLISHER_SSH_HOST=example.com
+PUBLISHER_SSH_PORT=22
+PUBLISHER_SSH_KEY=~/.ssh/id_ed25519
+PUBLISHER_REMOTE_DIR=/var/www/back/public/desktop
+```
 
 ## Front-end assets
 
@@ -55,7 +99,7 @@ in `dist/` as symlinks.
 - `src/cli/`: argument parsing and command dispatch
 - `src/commands/`: the commands (plus the `Options` type)
 - `src/builders/`: build targets (vue, vuetralino, electron, neutralino)
-- `src/publishers/`: publish targets (electron)
+- `src/publishers/`: publish targets (electron, tauri)
 - `src/crud/`: CRUD scaffolding generator and embedded templates
 - `src/console/`: colored output
 - `src/support/`: filesystem, string and shell helpers

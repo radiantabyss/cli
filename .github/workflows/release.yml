@@ -1,0 +1,38 @@
+# Builds every platform and publishes a GitHub release when a v* tag is pushed.
+# `ra update` downloads from these releases.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Check the tag matches Version
+        run: |
+          version=$(grep -oP 'const Version = "\K[^"]+' src/commands/command_version.go)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME doesn't match Version $version in src/commands/command_version.go."
+            exit 1
+          fi
+
+      - name: Build
+        run: go run ./build
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/release/* --title "$GITHUB_REF_NAME" --generate-notes

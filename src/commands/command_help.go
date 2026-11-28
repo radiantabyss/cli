@@ -14,13 +14,13 @@ func HelpCommand(options *Options) error {
 	console.Log("Commands list:")
 	fmt.Print("\n")
 	fmt.Print(console.Green("version") + "\n")
+	fmt.Print(console.Green("update") + console.Grey(rep(".", 15)) + console.Normal("Updates ra to the latest GitHub release.") + "\n")
 	fmt.Print("\n")
 
 	fmt.Print(console.Green("build") + console.Grey(rep(".", 16)) + console.Normal("Builds the code.") + "\n")
 	fmt.Print(rep(" ", 2) + console.Yellow("--fast") + rep(" ", 13) + console.Grey("Skips 'npm install' and sprites when building") + "\n")
 	fmt.Print(rep(" ", 2) + console.Yellow("--skip-sprites") + "\n")
 	fmt.Print(rep(" ", 2) + console.Yellow("--skip-build") + "\n")
-	fmt.Print(rep(" ", 2) + console.Yellow("--skip-publish") + "\n")
 	fmt.Print(rep(" ", 2) + console.Yellow("--version") + rep(" ", 10) + console.Grey("Required for Electron") + "\n")
 	fmt.Print("\n")
 

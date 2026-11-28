@@ -1,6 +1,5 @@
 <script>
 export default {
-    name: 'Table',
     props: {
         params: {
             type: Object,

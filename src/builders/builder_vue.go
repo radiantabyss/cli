@@ -4,7 +4,10 @@ import (
 	"errors"
 	"github.com/radiantabyss/cli/src/commands"
 	"os"
+	"path/filepath"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/radiantabyss/cli/src/support"
@@ -18,20 +21,18 @@ func VueBuilder(options *commands.Options) error {
 
 	_ = commands.SassCommand(commands.NewOptions())
 
-	if err := vueBuild(options); err != nil {
+	if err := vueBuild(options, vueNextVersion()); err != nil {
 		return err
 	}
 
 	vueSsr()
 	vueHtaccess()
 	vueErrorPage()
-	vueIndexPhp()
-	vuePublish(options)
 
-	return nil
+	return vueVersionOutput(options)
 }
 
-func vueBuild(options *commands.Options) error {
+func vueBuild(options *commands.Options, version int) error {
 	if options.Has("skip-build") {
 		return nil
 	}
@@ -48,7 +49,9 @@ func vueBuild(options *commands.Options) error {
 		support.ShellExec("npm install")
 	}
 
-	viteBuildCommand := "npx vite build"
+	//hashed files go to dist/<version>/assets, vite writes those URLs into
+	//index.html, the css and the chunk imports, so nothing else needs rewriting
+	viteBuildCommand := "npx vite build --assetsDir " + strconv.Itoa(version) + "/assets"
 
 	if env := options.Get("env"); env != "" {
 		viteBuildCommand += " --mode=" + env
@@ -66,8 +69,8 @@ func vueBuild(options *commands.Options) error {
 	return nil
 }
 
-var reVueJs = regexp.MustCompile(`<script type="module" crossorigin src="/assets/index-(.*)?\.js`)
-var reVueCss = regexp.MustCompile(`<link rel="stylesheet" crossorigin href="/assets/index-(.*)?\.css`)
+var reVueJs = regexp.MustCompile(`<script type="module" crossorigin src="/(?:\d+/)?assets/index-(.*)?\.js`)
+var reVueCss = regexp.MustCompile(`<link rel="stylesheet" crossorigin href="/(?:\d+/)?assets/index-(.*)?\.css`)
 
 func vueSsr() {
 	if !support.FileExists("ssr-env.php") {
@@ -131,25 +134,105 @@ func vueErrorPage() {
 	_ = support.FilePutContents("dist/404.php", contents)
 }
 
-func vueIndexPhp() {
-	//rename the built entry to index.php so the server treats it as a dynamic
-	//(uncached) document. index.html sits at a fixed URL (/) that never changes
-	//between builds, so browsers/proxies cache it and keep serving stale hashed
-	//asset references after a new build; a .php entry isn't cached by default.
-	//When ssr-env.php exists vueSsr already renamed it, so this is a no-op then.
-	if !support.FileExists("dist/index.html") {
-		return
+// vueVersions returns the integer-named folders directly under dir, ascending.
+func vueVersions(dir string) []int {
+	entries, err := os.ReadDir(filepath.Join(support.Cwd(), dir))
+	if err != nil {
+		return nil
 	}
 
-	_ = support.Rename("dist/index.html", "dist/index.php")
+	var versions []int
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+
+		if n, err := strconv.Atoi(entry.Name()); err == nil && n > 0 {
+			versions = append(versions, n)
+		}
+	}
+
+	sort.Ints(versions)
+
+	return versions
 }
 
-func vuePublish(options *commands.Options) {
-	if options.Has("skip-build") || options.Has("skip-publish") {
-		return
+// vueNextVersion is the number the upcoming build is stored under: one more
+// than the highest version already in release/.
+func vueNextVersion() int {
+	versions := vueVersions("release")
+	if len(versions) == 0 {
+		return 1
 	}
 
-	_ = support.Rename("release", "release2")
-	_ = support.Rename("dist", "release")
-	support.DeleteRecursive("release2")
+	return versions[len(versions)-1] + 1
+}
+
+// vueVersionOutput moves the build into the output folder (release/) without ever
+// leaving it half-replaced:
+// the hashed build files live in release/<version>/ (vite's assetsDir), so the
+// new version is added next to the live one, then the entry document (index.html)
+// is overwritten last to flip traffic over, and only then are old versions
+// pruned. The current and the previous version are kept, so pages still open
+// on the old index.html keep finding their lazy-loaded chunks.
+func vueVersionOutput(options *commands.Options) error {
+	if options.Has("skip-build") {
+		return nil
+	}
+
+	dist := filepath.Join(support.Cwd(), "dist")
+	release := filepath.Join(support.Cwd(), "release")
+
+	versions := vueVersions("dist")
+	if len(versions) != 1 {
+		return errors.New("Expected exactly one version folder in dist.")
+	}
+
+	version := strconv.Itoa(versions[0])
+
+	if err := os.MkdirAll(release, 0777); err != nil {
+		return err
+	}
+
+	//a leftover folder with the same number (failed build) is replaced
+	_ = os.RemoveAll(filepath.Join(release, version))
+	if err := os.Rename(filepath.Join(dist, version), filepath.Join(release, version)); err != nil {
+		return err
+	}
+
+	//symlinks (e.g. uploads) are recreated as symlinks, never copied through
+	symlinks := support.CollectSymlinks("dist")
+	support.RemoveSymlinks("dist", symlinks)
+
+	entries, err := os.ReadDir(dist)
+	if err != nil {
+		return err
+	}
+
+	//everything that isn't the entry document first, the entry document last
+	var entryDocs []string
+	for _, entry := range entries {
+		if entry.Name() == "index.html" || entry.Name() == "index.php" {
+			entryDocs = append(entryDocs, entry.Name())
+			continue
+		}
+
+		_ = support.CopyRecursive(filepath.Join(dist, entry.Name()), filepath.Join(release, entry.Name()))
+	}
+
+	support.CreateSymlinks("release", symlinks)
+
+	for _, name := range entryDocs {
+		_ = support.CopyRecursive(filepath.Join(dist, name), filepath.Join(release, name))
+	}
+
+	//keep only the current and the previous version
+	all := vueVersions("release")
+	for i := 0; i < len(all)-2; i++ {
+		_ = os.RemoveAll(filepath.Join(release, strconv.Itoa(all[i])))
+	}
+
+	support.DeleteRecursive("dist")
+
+	return nil
 }

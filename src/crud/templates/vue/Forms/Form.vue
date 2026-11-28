@@ -1,6 +1,5 @@
 <script>
 export default {
-    name: 'Form',
     props: {
         item: {
             type: Object,

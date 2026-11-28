@@ -27,10 +27,11 @@ var commandMap = map[string]func(*commands.Options) error{
 	"publish-sources": commands.PublishSourcesCommand,
 	"sass":            commands.SassCommand,
 	"sprite":          commands.SpriteCommand,
+	"update":          commands.UpdateCommand,
 	"version":         commands.VersionCommand,
 }
 
-var commandsWithoutRaEnv = []string{"boilerplate", "bundle", "publish-sources"}
+var commandsWithoutRaEnv = []string{"boilerplate", "bundle", "publish-sources", "update", "version"}
 
 func init() {
 	//register builders/publishers so commands.BuildCommand / PublishCommand can
@@ -42,10 +43,13 @@ func init() {
 	commands.BuilderRegistry["vuetralino"] = builders.VuetralinoBuilder
 
 	commands.PublisherRegistry["electron"] = publishers.ElectronPublisher
+	commands.PublisherRegistry["tauri"] = publishers.TauriPublisher
 }
 
 // Run mirrors Artisan::run().
 func Run(argv []string) {
+	commands.CleanupOldBinary()
+
 	command, options := parseArgv(argv)
 
 	if cwd := options.Get("cwd"); cwd != "" {

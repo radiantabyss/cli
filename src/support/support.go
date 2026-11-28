@@ -106,14 +106,18 @@ func CopyRecursive(source, dest string) error {
 }
 
 // Symlink is a symlink discovered under a root: RelPath is relative to that
-// root and Target is the link's destination (its os.Readlink value).
+// root and Target is the link's destination (its os.Readlink value). Junction
+// marks a Windows directory junction (mklink /J), recreated as a junction.
 type Symlink struct {
-	RelPath string
-	Target  string
+	RelPath  string
+	Target   string
+	Junction bool
 }
 
 // CollectSymlinks walks root and returns every symlink found under it. It does
 // not follow symlinks, so a symlinked directory is recorded, never descended.
+// Windows junctions count too: since Go 1.23 they report ModeIrregular rather
+// than ModeSymlink, but os.Readlink still resolves them.
 func CollectSymlinks(root string) []Symlink {
 	base := resolve(root)
 
@@ -123,19 +127,23 @@ func CollectSymlinks(root string) []Symlink {
 			return nil
 		}
 
-		if d.Type()&fs.ModeSymlink != 0 {
-			target, lerr := os.Readlink(path)
-			if lerr != nil {
-				return nil
-			}
-
-			rel, rerr := filepath.Rel(base, path)
-			if rerr != nil {
-				return nil
-			}
-
-			links = append(links, Symlink{RelPath: rel, Target: target})
+		isSymlink := d.Type()&fs.ModeSymlink != 0
+		isJunction := runtime.GOOS == "windows" && d.Type()&fs.ModeIrregular != 0
+		if !isSymlink && !isJunction {
+			return nil
 		}
+
+		target, lerr := os.Readlink(path)
+		if lerr != nil {
+			return nil
+		}
+
+		rel, rerr := filepath.Rel(base, path)
+		if rerr != nil {
+			return nil
+		}
+
+		links = append(links, Symlink{RelPath: rel, Target: target, Junction: isJunction})
 
 		return nil
 	})
@@ -163,6 +171,13 @@ func CreateSymlinks(root string, links []Symlink) {
 		dest := filepath.Join(base, l.RelPath)
 		_ = os.RemoveAll(dest)
 		_ = os.MkdirAll(filepath.Dir(dest), 0777)
+
+		if l.Junction {
+			//junctions need no privilege, unlike os.Symlink on windows
+			_ = exec.Command("cmd", "/C", "mklink", "/J", dest, l.Target).Run()
+			continue
+		}
+
 		_ = os.Symlink(l.Target, dest)
 	}
 }

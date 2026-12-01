@@ -103,7 +103,7 @@ func ReleaseCommand(options *Options) error {
 func releaseTag(projectType, file, contents string, re *regexp.Regexp, current, version string) error {
 	if version == "" {
 		tags, _ := releaseGitOutput("tag", "--list", "v*")
-		latest := latestVersion("v" + current + "\n" + tags)
+		latest := LatestVersion("v" + current + "\n" + tags)
 		if latest == nil {
 			latest = []int{0, 0, 0}
 		}

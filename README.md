@@ -11,31 +11,34 @@ From this folder:
 go run ./build
 ```
 
-This builds this machine's binary into `dist/ra.exe` (Windows) or `dist/ra`, and
-every release platform into `dist/release/`: `ra-<os>-<arch>[.exe]` for
-windows, linux and darwin on amd64 and arm64, plus `checksums.txt` (sha256).
+This builds this machine's binary into `dist/ra.exe` (Windows) or `dist/ra`.
+Put `dist/` on your `PATH` (or point your existing `ra` shim at the binary).
 
-For a quick build of only this machine's binary:
+To build a release platform instead, name it: `windows`, `linux` or `macos`.
 
 ```bash
-go run ./build --native
+go run ./build linux
 ```
 
-Put `dist/` on your `PATH` (or point your existing `ra` shim at the binary).
+That builds the platform's amd64 and arm64 binaries into `dist/release/`, named
+`ra-<os>-<arch>[.exe]` (`darwin` for macos) as `ra update` downloads them.
 
 ## Releasing
 
-1. Bump `Version` in `src/commands/command_version.go` and commit it.
-2. Tag the commit `v<Version>` (e.g. `v1.2.2`) and push the tag:
+```bash
+go run ./release
+```
 
-   ```bash
-   git tag v1.2.2
-   git push origin v1.2.2
-   ```
+This bumps the patch version (past the highest `v*` tag on origin), sets it as
+`Version` in `src/commands/command_version.go`, commits it as `v<version>`, tags
+that commit and pushes the branch and the tag together. `go run ./release 1.4.0`
+releases that version instead. It stops when there are uncommitted changes, or
+when the tag already exists.
 
-The `Release` workflow (`.github/workflows/release.yml`) then checks that the
-tag matches `Version`, runs `go run ./build` and creates the GitHub release with
-every file from `dist/release/`, `checksums.txt` included.
+The pushed tag starts the `Release` workflow (`.github/workflows/release.yml`):
+it checks that the tag matches `Version`, builds windows, linux and macos,
+writes `checksums.txt` (sha256) and creates the GitHub release with every file
+from `dist/release/`.
 
 `ra update` reads the latest release, downloads the asset for its own OS and
 architecture, checks it against `checksums.txt` and swaps it in for the running

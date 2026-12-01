@@ -30,7 +30,15 @@ jobs:
           fi
 
       - name: Build
-        run: go run ./build
+        run: |
+          go run ./build windows
+          go run ./build linux
+          go run ./build macos
+
+      # `ra update` verifies its download against these
+      - name: Checksums
+        working-directory: dist/release
+        run: sha256sum ra-* > checksums.txt
 
       - name: Publish the release
         env:

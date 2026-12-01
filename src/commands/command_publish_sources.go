@@ -47,7 +47,7 @@ func PublishSourcesCommand(options *Options) error {
 	}
 
 	version := "v1.0.0"
-	if latest := latestVersion(strings.Join(versions, "\n")); latest != nil {
+	if latest := LatestVersion(strings.Join(versions, "\n")); latest != nil {
 		version = "v" + strconv.Itoa(latest[0]) + "." + strconv.Itoa(latest[1]) + "." + strconv.Itoa(latest[2]+1)
 	}
 
@@ -90,8 +90,8 @@ func PublishSourcesCommand(options *Options) error {
 	return nil
 }
 
-// latestVersion returns the highest vX.Y.Z among the given tag lines, or nil.
-func latestVersion(tags string) []int {
+// LatestVersion returns the highest vX.Y.Z among the given tag lines, or nil.
+func LatestVersion(tags string) []int {
 	var latest []int
 	for _, tag := range strings.Fields(tags) {
 		match := reSemverTag.FindStringSubmatch(tag)

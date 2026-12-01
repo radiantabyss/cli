@@ -39,12 +39,21 @@ func PublishSourcesCommand(options *Options) error {
 	//fetch every tag; they live on the boilerplate commits, not on the base branch
 	support.ShellExec("git fetch origin --tags --force")
 
+	//every boilerplate gets the same version: the highest one across the plain
+	//vX.Y.Z tags and the {branch}/vX.Y.Z tags, bumped once per run
+	var versions []string
+	for _, tag := range strings.Fields(support.ShellExec("git tag -l")) {
+		versions = append(versions, tag[strings.LastIndex(tag, "/")+1:])
+	}
+
+	version := "v1.0.0"
+	if latest := latestVersion(strings.Join(versions, "\n")); latest != nil {
+		version = "v" + strconv.Itoa(latest[0]) + "." + strconv.Itoa(latest[1]) + "." + strconv.Itoa(latest[2]+1)
+	}
+
 	for _, branch := range branches {
-		//tags are shared by all boilerplate branches, so bump the highest one
-		version := "v1.0.0"
-		if latest := latestVersion(support.ShellExec("git tag -l v*")); latest != nil {
-			version = "v" + strconv.Itoa(latest[0]) + "." + strconv.Itoa(latest[1]) + "." + strconv.Itoa(latest[2]+1)
-		}
+		//tag names are unique repo wide, so each branch gets its own {branch}/{version}
+		tag := branch + "/" + version
 
 		//checkout to a new temporary branch
 		support.ShellExec("git checkout -B temp_" + branch + " " + mainBranch)
@@ -61,7 +70,7 @@ func PublishSourcesCommand(options *Options) error {
 		support.ShellExec("git commit -m \"" + version + "\"")
 
 		//tag this commit
-		support.ShellExec("git tag " + version)
+		support.ShellExec("git tag " + tag)
 
 		//force move the branch pointer to the current commit
 		support.ShellExec("git branch -f " + branch)
@@ -72,7 +81,7 @@ func PublishSourcesCommand(options *Options) error {
 
 		//push changes to remote
 		support.ShellExec("git push origin " + branch + " --force")
-		support.ShellExec("git push origin " + version)
+		support.ShellExec("git push origin " + tag)
 
 		//checkout to the base branch before processing the next folder
 		support.ShellExec("git checkout " + mainBranch)

@@ -57,7 +57,7 @@ folder: the project type is told from its files (see below).
 | `lang` | Collects translatable text from `app/` into `public/lang/{lang}.json` (`--translate` uses DeepL) |
 | `crud` | Scaffolds CRUD files (laravel and vue projects) |
 | `boilerplate` | Copies an RA boilerplate into the current folder |
-| `publish-sources` | Publishes each boilerplate in `../sources` to its own versioned git branch |
+| `publish-sources` | Publishes each boilerplate in `../sources` to its own git branch, tagged `{branch}/vX.Y.Z` with one shared version per run |
 | `settings` | Opens the user-level `.ra` in the text editor, creating it first |
 | `update` | Updates `ra` to the latest GitHub release |
 | `version` | Prints the CLI version |

@@ -13,7 +13,7 @@ import (
 	"github.com/radiantabyss/cli/src/support"
 )
 
-var boilerplates = []string{"laravel", "vue", "electron", "neutralino", "realtime"}
+var boilerplates = []string{"laravel", "vue", "tauri", "capacitor", "realtime"}
 
 // BoilerplateCommand mirrors Commands\BoilerplateCommand.
 func BoilerplateCommand(options *Options) error {

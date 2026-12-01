@@ -53,14 +53,8 @@ func CrudCommand(options *Options) error {
 	switch projectType {
 	case "laravel":
 		crud.Laravel(folderPath, namespace, modelName, itemName)
-	case "electron":
-		crud.Electron(folderPath, namespace, modelName, itemName)
 	case "vue":
 		crud.Vue(folderPath, namespace, itemName, url)
-	case "neutralino":
-		//NOTE: mirrors the PHP argument order, which passes item_name as
-		//model_name and url as item_name into Crud\Neutralino::run().
-		crud.Neutralino(folderPath, namespace, itemName, url)
 	default:
 		fmt.Print(console.Red("Error!") + " Project could not be identified. Call this command in the root folder of the project.")
 	}

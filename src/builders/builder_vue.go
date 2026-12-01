@@ -5,15 +5,16 @@ import (
 	"github.com/radiantabyss/cli/src/commands"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strconv"
-	"strings"
 
 	"github.com/radiantabyss/cli/src/support"
 )
 
-// VueBuilder mirrors Builders\VueBuilder.
+// VueBuilder builds the front. A plain `ra build` makes the web release: a versioned
+// release/ folder that's switched over without downtime. Inside an app's build
+// (Tauri sets TAURI_ENV_PLATFORM for its beforeBuildCommand / beforeDevCommand, other
+// app build scripts set RA_PLAIN_BUILD) it only builds dist/, which the app bundles.
 func VueBuilder(options *commands.Options) error {
 	if !options.Has("skip-sprites") {
 		_ = commands.SpriteCommand(commands.NewOptions())
@@ -21,18 +22,22 @@ func VueBuilder(options *commands.Options) error {
 
 	_ = commands.SassCommand(commands.NewOptions())
 
-	if err := vueBuild(options, vueNextVersion()); err != nil {
-		return err
+	if os.Getenv("TAURI_ENV_PLATFORM") != "" || os.Getenv("RA_PLAIN_BUILD") != "" {
+		return vueBuild(options, "")
 	}
 
-	vueSsr()
-	vueHtaccess()
-	vueErrorPage()
+	//hashed files go to dist/<version>/assets, vite writes those URLs into
+	//index.html, the css and the chunk imports, so nothing else needs rewriting
+	if err := vueBuild(options, strconv.Itoa(vueNextVersion())+"/assets"); err != nil {
+		return err
+	}
 
 	return vueVersionOutput(options)
 }
 
-func vueBuild(options *commands.Options, version int) error {
+// vueBuild runs vite build into dist/, with the hashed files under assetsDir when
+// it's given (vite's default, assets/, otherwise).
+func vueBuild(options *commands.Options, assetsDir string) error {
 	if options.Has("skip-build") {
 		return nil
 	}
@@ -49,9 +54,11 @@ func vueBuild(options *commands.Options, version int) error {
 		support.ShellExec("npm install")
 	}
 
-	//hashed files go to dist/<version>/assets, vite writes those URLs into
-	//index.html, the css and the chunk imports, so nothing else needs rewriting
-	viteBuildCommand := "npx vite build --assetsDir " + strconv.Itoa(version) + "/assets"
+	viteBuildCommand := "npx vite build"
+
+	if assetsDir != "" {
+		viteBuildCommand += " --assetsDir " + assetsDir
+	}
 
 	if env := options.Get("env"); env != "" {
 		viteBuildCommand += " --mode=" + env
@@ -67,71 +74,6 @@ func vueBuild(options *commands.Options, version int) error {
 	support.CreateSymlinks("dist", symlinks)
 
 	return nil
-}
-
-var reVueJs = regexp.MustCompile(`<script type="module" crossorigin src="/(?:\d+/)?assets/index-(.*)?\.js`)
-var reVueCss = regexp.MustCompile(`<link rel="stylesheet" crossorigin href="/(?:\d+/)?assets/index-(.*)?\.css`)
-
-func vueSsr() {
-	if !support.FileExists("ssr-env.php") {
-		return
-	}
-
-	_ = support.Rename("dist/index.html", "dist/index.php")
-	indexContents := support.FileGetContents("dist/index.php")
-
-	jsVersion := ""
-	if m := reVueJs.FindStringSubmatch(indexContents); m != nil {
-		jsVersion = m[1]
-	}
-
-	cssVersion := ""
-	if m := reVueCss.FindStringSubmatch(indexContents); m != nil {
-		cssVersion = m[1]
-	}
-
-	ssrEnvContents := support.FileGetContents("ssr-env.php")
-	ssrEnvContents = regexp.MustCompile(`'APP_CSS' => '.*?'`).ReplaceAllLiteralString(ssrEnvContents, "'APP_CSS' => '"+cssVersion+"'")
-	ssrEnvContents = regexp.MustCompile(`'APP_JS' => '.*?'`).ReplaceAllLiteralString(ssrEnvContents, "'APP_JS' => '"+jsVersion+"'")
-	ssrEnvContents = regexp.MustCompile(`'BACK_URL' => '.*?'`).ReplaceAllLiteralString(ssrEnvContents, "'BACK_URL' => '"+os.Getenv("VITE_BACK_URL")+"'")
-	ssrEnvContents = regexp.MustCompile(`'UPLOADS_URL' => '.*?'`).ReplaceAllLiteralString(ssrEnvContents, "'UPLOADS_URL' => '"+os.Getenv("VITE_UPLOADS_URL")+"'")
-
-	_ = support.FilePutContents("ssr-env.php", ssrEnvContents)
-}
-
-func vueHtaccess() {
-	if !support.FileExists("ssr-env.php") {
-		return
-	}
-
-	_ = support.FilePutContents("dist/.htaccess", `<IfModule mod_rewrite.c>
-            RewriteEngine On
-            RewriteBase /
-            RewriteRule ^index\.php$ - [L]
-            RewriteCond %{REQUEST_FILENAME} !-f
-            RewriteCond %{REQUEST_FILENAME} !-d
-            RewriteRule . /index.php [L]
-        </IfModule>
-        `)
-}
-
-func vueErrorPage() {
-	if !support.FileExists("ssr-env.php") {
-		return
-	}
-
-	//make error page
-	_ = support.CopyRecursive("dist/index.php", "dist/404.php")
-	contents := support.FileGetContents("dist/404.php")
-
-	replaced := `<div id=app>` +
-		`<div class="content text-center pt-30">` +
-		`    <div class="title title--small mb-20 mt-40">(404) Not found.</div>` +
-		`    <div class="subtitle">We're sorry, the page you're looking for doesn't exist.</div>` +
-		`</div></div>`
-
-	contents = strings.ReplaceAll(contents, "<div id=app></div>", replaced)
-	_ = support.FilePutContents("dist/404.php", contents)
 }
 
 // vueVersions returns the integer-named folders directly under dir, ascending.
@@ -210,10 +152,8 @@ func vueVersionOutput(options *commands.Options) error {
 	}
 
 	//everything that isn't the entry document first, the entry document last
-	var entryDocs []string
 	for _, entry := range entries {
-		if entry.Name() == "index.html" || entry.Name() == "index.php" {
-			entryDocs = append(entryDocs, entry.Name())
+		if entry.Name() == "index.html" {
 			continue
 		}
 
@@ -222,9 +162,7 @@ func vueVersionOutput(options *commands.Options) error {
 
 	support.CreateSymlinks("release", symlinks)
 
-	for _, name := range entryDocs {
-		_ = support.CopyRecursive(filepath.Join(dist, name), filepath.Join(release, name))
-	}
+	_ = support.CopyRecursive(filepath.Join(dist, "index.html"), filepath.Join(release, "index.html"))
 
 	//keep only the current and the previous version
 	all := vueVersions("release")

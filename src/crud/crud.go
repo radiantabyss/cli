@@ -26,16 +26,6 @@ func Vue(folderPath, namespace, itemName, url string) {
 	generate("vue", folderPath, replacer(namespace, "", itemName, url))
 }
 
-// Electron mirrors Crud\Electron::run().
-func Electron(folderPath, namespace, modelName, itemName string) {
-	generate("electron", folderPath, replacer(namespace, modelName, itemName, ""))
-}
-
-// Neutralino mirrors Crud\Neutralino::run().
-func Neutralino(folderPath, namespace, modelName, itemName string) {
-	generate("neutralino", folderPath, replacer(namespace, modelName, itemName, ""))
-}
-
 func replacer(namespace, modelName, itemName, url string) *strings.Replacer {
 	return strings.NewReplacer(
 		"__MODEL_NAME_SNAKE__", support.SnakeCase(modelName),

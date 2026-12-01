@@ -23,16 +23,6 @@ var keys = map[string]any{
 				"@tinymce/tinymce-vue@3.2.8",
 			},
 		},
-		"vue-ssr": map[string]any{
-			"composer": []string{
-				"jaybizzle/crawler-detect:^1.2",
-				"laravel/framework:10.*",
-				"radiantabyss/laravel:1.*",
-			},
-			"composer_dev": []string{
-				"filp/whoops:^2.0",
-			},
-		},
 	},
 
 	"bundle-post-install-commands": map[string]any{

@@ -3,20 +3,18 @@ package commands
 import (
 	"errors"
 	"os"
-	"strings"
 )
 
-// PublisherRegistry maps a PUBLISHER name to its publisher. Populated by the
-// cli package at startup; see BuilderRegistry for the rationale. Mirrors PHP's
-// string-based publisher dispatch in Commands\PublishCommand.
+// PublisherRegistry maps a project type to its publisher. Populated by the cli
+// package at startup; see BuilderRegistry for the rationale.
 var PublisherRegistry = map[string]func(*Options) error{}
 
-// PublishCommand mirrors Commands\PublishCommand — dispatches to the
-// publisher named by the PUBLISHER env var.
+// PublishCommand uploads the release files `ra release` built, for the project
+// types that have them (tauri, desktop, capacitor).
 func PublishCommand(options *Options) error {
-	publisher, ok := PublisherRegistry[strings.ToLower(os.Getenv("PUBLISHER"))]
+	publisher, ok := PublisherRegistry[os.Getenv("PROJECT_TYPE")]
 	if !ok {
-		return errors.New("Publisher doesn't exist.")
+		return errors.New("There's nothing to publish here. ra publish sends the release files of tauri, desktop and capacitor projects.")
 	}
 
 	return publisher(options)

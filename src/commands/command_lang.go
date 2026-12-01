@@ -29,7 +29,7 @@ func LangCommand(options *Options) error {
 	translateApiKey := os.Getenv("DEEPL_KEY")
 
 	if translate && translateApiKey == "" {
-		console.Log("Warning! DEEPL API key missing.", "yellow")
+		console.Log("Warning! DEEPL API key missing. Run `ra settings` and set DEEPL_KEY.", "yellow")
 	}
 
 	for _, lang := range langs {

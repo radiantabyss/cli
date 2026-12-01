@@ -15,16 +15,20 @@ func HelpCommand(options *Options) error {
 	fmt.Print("\n")
 	fmt.Print(console.Green("version") + "\n")
 	fmt.Print(console.Green("update") + console.Grey(rep(".", 15)) + console.Normal("Updates ra to the latest GitHub release.") + "\n")
+	fmt.Print(console.Green("settings") + console.Grey(rep(".", 13)) + console.Normal("Opens the user-level .ra (keys for every project, like DEEPL_KEY) in the text editor.") + "\n")
 	fmt.Print("\n")
 
-	fmt.Print(console.Green("build") + console.Grey(rep(".", 16)) + console.Normal("Builds the code.") + "\n")
-	fmt.Print(rep(" ", 2) + console.Yellow("--fast") + rep(" ", 13) + console.Grey("Skips 'npm install' and sprites when building") + "\n")
+	fmt.Print(console.Green("build") + console.Grey(rep(".", 16)) + console.Normal("Builds the code. A dev build in a Tauri, desktop or capacitor project.") + "\n")
+	fmt.Print(rep(" ", 2) + console.Yellow("--full") + rep(" ", 13) + console.Grey("Runs 'npm install' first (vue)") + "\n")
+	fmt.Print(rep(" ", 2) + console.Yellow("--env=<mode>") + rep(" ", 7) + console.Grey("Builds with vite's --mode, e.g. .env.release (vue)") + "\n")
 	fmt.Print(rep(" ", 2) + console.Yellow("--skip-sprites") + "\n")
 	fmt.Print(rep(" ", 2) + console.Yellow("--skip-build") + "\n")
-	fmt.Print(rep(" ", 2) + console.Yellow("--version") + rep(" ", 10) + console.Grey("Required for Electron") + "\n")
 	fmt.Print("\n")
 
-	fmt.Print(console.Green("publish") + console.Grey(rep(".", 14)) + console.Normal("Publishes the build (release or upload). Called automatically when ") + console.Green("build") + console.Normal("ing.") + "\n")
+	fmt.Print(console.Green("publish") + console.Grey(rep(".", 14)) + console.Normal("Sends release/'s files of the current version to the server and the stores (Tauri, desktop and capacitor projects).") + "\n")
+	fmt.Print("\n")
+
+	fmt.Print(console.Green("release ") + console.LightCyan(" [version]") + rep(" ", 3) + console.Normal("Sets the version (the next patch without one), tags it v{version} and pushes it to origin. Then builds the Tauri, desktop or capacitor release files .ra asks for, into release/.") + "\n")
 	fmt.Print("\n")
 
 	fmt.Print(console.Green("sass") + console.Grey(rep(".", 17)) + console.Normal("Generates app.scss file. Called automatically when ") + console.Green("build") + console.Normal("ing.") + "\n")

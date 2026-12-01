@@ -4,7 +4,6 @@ package support
 
 import (
 	"crypto/rand"
-	"encoding/json"
 	"io/fs"
 	"math/big"
 	"os"
@@ -35,6 +34,17 @@ func resolve(path string) string {
 	return filepath.Join(Cwd(), path)
 }
 
+// ExpandHome turns a leading ~ into the home folder, which isn't done when a
+// program is started without a shell (and never by cmd on windows).
+func ExpandHome(path string) string {
+	if path != "~" && !strings.HasPrefix(path, "~/") && !strings.HasPrefix(path, `~\`) {
+		return path
+	}
+
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, path[1:])
+}
+
 // FileGetContents mirrors abs_file_get_contents(); returns "" when unreadable.
 func FileGetContents(file string) string {
 	b, err := os.ReadFile(resolve(file))
@@ -59,11 +69,6 @@ func FileExists(file string) bool {
 // Rename mirrors abs_rename().
 func Rename(source, destination string) error {
 	return os.Rename(resolve(source), resolve(destination))
-}
-
-// EnsureDir mirrors ensure_dir() — single-level mkdir, errors suppressed.
-func EnsureDir(dir string) {
-	_ = os.Mkdir(resolve(dir), 0777)
 }
 
 // Unlink mirrors abs_unlink() — errors suppressed.
@@ -343,14 +348,4 @@ func ShellExec(command string) string {
 
 	out, _ := cmd.Output()
 	return string(out)
-}
-
-// DecodeJSON mirrors decode_json() for JSON objects; returns nil on failure.
-func DecodeJSON(str string) map[string]any {
-	var decoded map[string]any
-	if err := json.Unmarshal([]byte(str), &decoded); err != nil {
-		return nil
-	}
-
-	return decoded
 }

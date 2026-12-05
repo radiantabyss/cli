@@ -12,9 +12,9 @@ import (
 )
 
 // VueBuilder builds the front. A plain `ra build` makes the web release: a versioned
-// release/ folder that's switched over without downtime. Inside an app's build
-// (Tauri sets TAURI_ENV_PLATFORM for its beforeBuildCommand / beforeDevCommand, other
-// app build scripts set RA_PLAIN_BUILD) it only builds dist/, which the app bundles.
+// release/ folder that's switched over without downtime. Inside an app's build (app
+// build scripts, like Capacitor's, set RA_PLAIN_BUILD) it only builds dist/, which the
+// app bundles. A Tauri shell builds its front with the front's own build-desktop script.
 func VueBuilder(options *commands.Options) error {
 	if !options.Has("skip-sprites") {
 		_ = commands.SpriteCommand(commands.NewOptions())
@@ -22,7 +22,7 @@ func VueBuilder(options *commands.Options) error {
 
 	_ = commands.SassCommand(commands.NewOptions())
 
-	if os.Getenv("TAURI_ENV_PLATFORM") != "" || os.Getenv("RA_PLAIN_BUILD") != "" {
+	if os.Getenv("RA_PLAIN_BUILD") != "" {
 		return vueBuild(options, "")
 	}
 

@@ -104,10 +104,11 @@ over. The current and the previous version are kept, so open pages still find
 their lazy-loaded chunks.
 
 Inside an app's build, `ra build` only builds `dist/`, which the app bundles as
-it is. Tauri is recognised on its own (it sets `TAURI_ENV_PLATFORM` for its
-`beforeBuildCommand` and `beforeDevCommand`). Other app build scripts, like
-Capacitor's, set `RA_PLAIN_BUILD=1` when they build the front. So one front can
-be a web app and the front of a desktop or mobile app.
+it is. App build scripts, like Capacitor's, set `RA_PLAIN_BUILD=1` when they
+build the front. A Tauri shell doesn't go through `ra build`: its `build:front`
+and `release:front` run the front's own `build-desktop` script, which builds with
+the front's `vite-desktop.config.js`. So one front can be a web app and the front
+of a desktop or mobile app.
 
 ## Releasing a project
 

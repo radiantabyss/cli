@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/radiantabyss/cli/src/console"
 	"github.com/radiantabyss/cli/src/support"
 )
 
@@ -137,11 +138,27 @@ func ReadApp() (*App, error) {
 
 var reEnvLine = regexp.MustCompile(`^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$`)
 
-// readEnv reads .env as build.rs does: an environment variable of the same name
-// wins, and quotes around a value are dropped.
-func readEnv() func(string) string {
+// LoadReleaseEnv puts .env.release, when the app has one, into the environment, where
+// it wins over .env for ra and for build.rs, which compiles it in: a release can point
+// at production while .env stays the dev setup. An environment variable already set
+// (a CI server's) still wins over the file.
+func LoadReleaseEnv() {
+	if !support.FileExists(".env.release") {
+		return
+	}
+
+	console.Log("Building with .env.release over .env", "light_cyan")
+	for key, value := range parseEnv(".env.release") {
+		if _, ok := os.LookupEnv(key); !ok {
+			_ = os.Setenv(key, value)
+		}
+	}
+}
+
+// parseEnv reads an env file's KEY=value lines, quotes around a value dropped.
+func parseEnv(path string) map[string]string {
 	file := map[string]string{}
-	for _, line := range strings.Split(support.FileGetContents(".env"), "\n") {
+	for _, line := range strings.Split(support.FileGetContents(path), "\n") {
 		match := reEnvLine.FindStringSubmatch(line)
 		if match == nil {
 			continue
@@ -154,6 +171,14 @@ func readEnv() func(string) string {
 
 		file[match[1]] = value
 	}
+
+	return file
+}
+
+// readEnv reads .env as build.rs does: an environment variable of the same name
+// wins.
+func readEnv() func(string) string {
+	file := parseEnv(".env")
 
 	return func(key string) string {
 		if value, ok := os.LookupEnv(key); ok {

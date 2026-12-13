@@ -189,6 +189,9 @@ cargo's `release` profile and packages this platform's release files into
   `authors` (the publisher) and `[package.metadata.installer]`: `copyright`,
   `category`, `long_description`, `deb_depends`, `macos_minimum` (11.0) and
   `app_store_minimum`.
+- `ra release` builds with `.env.release` over `.env` when the app has one (its
+  production urls, say), so `.env` stays the dev setup. An environment variable
+  already set still wins over both.
 - Its `assets/`: `icon.ico` (Windows), `icon.png` (Linux), `icon.icns` and
   `macos/Info.plist` (`__NAME__`, `__ID__`, `__VERSION__`, `__MIN_OS__`),
   `macos/AppStore.entitlements` (`__TEAM__`, `__ID__`), `linux/AppRun` (the

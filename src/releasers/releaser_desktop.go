@@ -20,9 +20,13 @@ import (
 //	                                                                        MAS_* for the pkg
 //	linux     deb                  thin AppImage           -
 //
-// When the app checks for updates (UPDATE_URL and UPDATE_PUBKEY in .env), the
-// setup.exe, deb and AppImage get updater .sig files, signed with TAURI_SIGNING_PRIVATE_KEY.
+// .env.release, when there is one, wins over .env: the release's urls without
+// touching the dev setup. When the app checks for updates (UPDATE_URL and
+// UPDATE_PUBKEY), the setup.exe, deb and AppImage get updater .sig files, signed
+// with TAURI_SIGNING_PRIVATE_KEY.
 func DesktopReleaser(options *commands.Options) error {
+	desktop.LoadReleaseEnv()
+
 	app, err := desktop.ReadApp()
 	if err != nil {
 		return err

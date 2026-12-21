@@ -55,6 +55,10 @@ func spriteSvg() {
 	entries, _ := os.ReadDir(filepath.Join(support.Cwd(), "sprites/svgs"))
 	for _, entry := range entries {
 		svg := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(svg, ".svg") {
+			continue
+		}
+
 		contents := support.FileGetContents("sprites/svgs/" + svg)
 
 		//put back svg's attrs

@@ -147,13 +147,24 @@ func boilerplateDownload(cwd, boilerplate string) bool {
 }
 
 func boilerplateExtract(cwd string) bool {
-	reader, err := zip.OpenReader(filepath.Join(support.Cwd(), "boilerplate.zip"))
+	zipPath := filepath.Join(support.Cwd(), "boilerplate.zip")
+
+	reader, err := zip.OpenReader(zipPath)
 	if err != nil {
 		console.Error(err.Error())
 		return false
 	}
-	defer reader.Close()
 
+	ok := boilerplateExtractFiles(cwd, reader)
+
+	//closed before removing: windows can't delete a file that's still open
+	reader.Close()
+	_ = os.Remove(zipPath)
+
+	return ok
+}
+
+func boilerplateExtractFiles(cwd string, reader *zip.ReadCloser) bool {
 	for _, f := range reader.File {
 		path := filepath.Join(cwd, filepath.FromSlash(f.Name))
 
@@ -187,8 +198,6 @@ func boilerplateExtract(cwd string) bool {
 			return false
 		}
 	}
-
-	_ = os.Remove(cwd + "/boilerplate.zip")
 
 	return true
 }

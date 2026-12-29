@@ -26,6 +26,7 @@ var commandMap = map[string]func(*commands.Options) error{
 	"publish-sources": commands.PublishSourcesCommand,
 	"release":         commands.ReleaseCommand,
 	"sass":            commands.SassCommand,
+	"serve":           commands.ServeCommand,
 	"settings":        commands.SettingsCommand,
 	"sprite":          commands.SpriteCommand,
 	"update":          commands.UpdateCommand,
@@ -71,6 +72,11 @@ func Run(argv []string) {
 
 	if err := fn(options); err != nil {
 		console.Error(err.Error())
+
+		//a script goes on to run what was built (ra build && cap run android)
+		if command == "build" || command == "serve" {
+			os.Exit(1)
+		}
 	}
 }
 

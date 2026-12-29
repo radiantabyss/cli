@@ -1,7 +1,7 @@
 // Package capacitor builds a Capacitor app's native packages: the Android bundle and
-// apk with gradle, the iOS ipa with xcodebuild. The app's own npm scripts fill www/
-// (`build`, `build:release`); everything runs from its root, the folder with
-// capacitor.config.json.
+// apk with gradle, the iOS ipa with xcodebuild. www.go fills www/ for them and serve.go
+// runs the app on a phone while it's worked on. Everything runs from the app's root, the
+// folder with capacitor.config.json.
 package capacitor
 
 import (

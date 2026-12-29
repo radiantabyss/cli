@@ -20,9 +20,12 @@ func HelpCommand(options *Options) error {
 
 	fmt.Print(console.Green("build") + console.Grey(rep(".", 16)) + console.Normal("Builds the code. A dev build in a Tauri, desktop or capacitor project.") + "\n")
 	fmt.Print(rep(" ", 2) + console.Yellow("--full") + rep(" ", 13) + console.Grey("Runs 'npm install' first (vue)") + "\n")
-	fmt.Print(rep(" ", 2) + console.Yellow("--env=<mode>") + rep(" ", 7) + console.Grey("Builds with vite's --mode, e.g. .env.release (vue)") + "\n")
+	fmt.Print(rep(" ", 2) + console.Yellow("--env=<mode>") + rep(" ", 7) + console.Grey("Builds with vite's --mode, e.g. .env.release (vue, capacitor)") + "\n")
 	fmt.Print(rep(" ", 2) + console.Yellow("--skip-sprites") + "\n")
 	fmt.Print(rep(" ", 2) + console.Yellow("--skip-build") + "\n")
+	fmt.Print("\n")
+
+	fmt.Print(console.Green("serve ") + console.LightCyan(" [target]") + rep(" ", 6) + console.Normal("Runs a capacitor app on a phone or emulator, again on every change in www/ or app/. The target is a device's id (npx cap run android --list), else the first phone, else the first emulator.") + "\n")
 	fmt.Print("\n")
 
 	fmt.Print(console.Green("publish") + console.Grey(rep(".", 14)) + console.Normal("Sends release/'s files of the current version to the server and the stores (Tauri, desktop and capacitor projects).") + "\n")

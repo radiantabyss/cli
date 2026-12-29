@@ -13,8 +13,8 @@ import (
 	"github.com/radiantabyss/cli/src/support"
 )
 
-// CapacitorReleaser builds the release files of a Capacitor app into release/: the
-// app's `npm run build:release` fills www/, `cap sync` copies it into the native
+// CapacitorReleaser builds the release files of a Capacitor app into release/: www/ is
+// filled with the front built with its .env.release, `cap sync` copies it into the native
 // projects, then .ra says what's built:
 //
 //	          RELEASE_STORE                    RELEASE_PORTABLE
@@ -58,8 +58,7 @@ func CapacitorReleaser(options *commands.Options) error {
 		}
 	}
 
-	warnReleaseEnv()
-	if err := capacitor.Npm("npm", "run", "build:release"); err != nil {
+	if err := capacitor.BuildWww("release"); err != nil {
 		return err
 	}
 
@@ -108,14 +107,6 @@ func CapacitorReleaser(options *commands.Options) error {
 	}
 
 	//again, as the build's output has long scrolled the first one away
-	warnReleaseEnv()
+	capacitor.WarnMissingEnv("release")
 	return nil
-}
-
-// warnReleaseEnv warns when the front has no .env.release: vite says nothing and builds
-// with .env, so the release would have the dev setup's urls.
-func warnReleaseEnv() {
-	if !support.FileExists("../front/.env.release") {
-		console.Log("Warning: ../front/.env.release is missing, the release is built with the front's .env.", "yellow")
-	}
 }

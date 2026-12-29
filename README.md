@@ -53,6 +53,7 @@ folder: the project type is told from its files (see below).
 | Command | What it does |
 |---|---|
 | `build` | Builds a vue project (see "Building a vue front"), or a Tauri, desktop or capacitor dev build |
+| `serve` | Runs a capacitor app on a phone or emulator, again on every change (see "Capacitor projects") |
 | `release` | Sets the version, tags it and pushes it, then builds the Tauri, desktop or capacitor release files into `release/` (see "Releasing a project") |
 | `publish` | Sends `release/`'s files of the current version to the server and the stores (Tauri, desktop and capacitor projects) |
 | `sass` | Generates `app/Sass/app.scss` |
@@ -104,8 +105,8 @@ over. The current and the previous version are kept, so open pages still find
 their lazy-loaded chunks.
 
 Inside an app's build, `ra build` only builds `dist/`, which the app bundles as
-it is. App build scripts, like Capacitor's, set `RA_PLAIN_BUILD=1` when they
-build the front. A Tauri shell doesn't go through `ra build`: its `build:front`
+it is. ra sets `RA_PLAIN_BUILD=1` when it builds the front of a capacitor app,
+and other app build scripts can too. A Tauri shell doesn't go through `ra build`: its `build:front`
 and `release:front` run the front's own `build-desktop` script, which builds with
 the front's `vite-desktop.config.js`. So one front can be a web app and the front
 of a desktop or mobile app.
@@ -217,9 +218,9 @@ on macOS the `.app` for this Mac, signed ad hoc.
 
 ### Capacitor release files
 
-After tagging, `ra release` in a capacitor project runs the app's own
-`npm run build:release` (which fills `www/`), then `cap sync`, then builds into
-`release/` what `.ra` asks for:
+After tagging, `ra release` in a capacitor project fills `www/` with the release
+front (see "Capacitor projects"), runs `cap sync`, then builds into `release/`
+what `.ra` asks for:
 
 | | `RELEASE_STORE` | `RELEASE_PORTABLE` |
 |---|---|---|
@@ -240,8 +241,27 @@ After tagging, `ra release` in a capacitor project runs the app's own
   automatically by Xcode for the team in the Xcode project, through the Apple
   ID in Xcode's settings or the `APPLE_API_*` key.
 
-`ra build` in a capacitor project is the dev build: `npm run build` and
-`cap sync`, ready to run from Android Studio or Xcode.
+### Capacitor projects
+
+`ra build` in a capacitor project is the dev build: it fills `www/` and runs
+`cap sync`, ready to run from Android Studio or Xcode. `--env=release` builds with
+the front's `.env.release`, as `ra release` does. Filling `www/` is:
+
+1. The front, `../front`, is built with its own npm script: `build-mobile` when it
+   has one, else `build` (`build-mobile:release` and `build:release` with
+   `--env=release`). Without one, `ra build` builds it.
+2. Its `dist/` is copied into `www/`.
+3. The app's `vite build` adds `capacitor-app.js` from `app/`, with the same
+   `--mode`.
+4. The front's script tag in `index.html` is swapped for `capacitor-app.js`, which
+   loads the front itself once its IPC routes are registered.
+
+`ra serve` runs the app on Android while it's worked on. It rebuilds
+`capacitor-app.js` when `app/` changes, and whenever `www/` changes, runs the app
+again (a gradle build, not a hot reload). For the front's changes to get there, its
+own `npm run serve` must copy its build into `www/`; otherwise run `ra build`.
+`ra serve <id>` picks the device (`npx cap run android --list`), else it's the
+first phone connected, else the first emulator.
 
 ## Publishing release files
 
@@ -291,7 +311,7 @@ in `dist/` as symlinks.
 - `src/publishers/`: publishing release files (the server over scp, App Store Connect)
 - `src/tauri/`: a Tauri project's config and CLI, for the three above
 - `src/desktop/`: a desktop app's packages: the NSIS installer (`installer.nsi`), deb, AppImage, macOS app, dmg, App Store pkg
-- `src/capacitor/`: a Capacitor app's Android (gradle) and iOS (xcodebuild) builds
+- `src/capacitor/`: a Capacitor app's Android (gradle) and iOS (xcodebuild) builds, its `www/` and `ra serve`
 - `src/bundle/`: what the releasers share: updater signatures, Windows signing, zips, `release/`
 - `src/crud/`: CRUD scaffolding generator and embedded templates
 - `src/console/`: colored output

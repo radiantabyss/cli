@@ -5,11 +5,12 @@ import (
 	"github.com/radiantabyss/cli/src/commands"
 )
 
-// CapacitorBuilder makes a dev build: the app's own `npm run build` fills www/ (the
-// front with its local .env), then `cap sync` copies it into the native projects,
-// ready to run from Android Studio or Xcode. `ra release` builds the release files.
+// CapacitorBuilder makes a dev build: www/ filled with the front, then `cap sync`
+// copies it into the native projects, ready to run from Android Studio or Xcode. It has
+// the front's local .env, or .env.{mode} over it with --env={mode}. `ra release` builds
+// the release files.
 func CapacitorBuilder(options *commands.Options) error {
-	if err := capacitor.Npm("npm", "run", "build"); err != nil {
+	if err := capacitor.BuildWww(options.Get("env")); err != nil {
 		return err
 	}
 

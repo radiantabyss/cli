@@ -226,8 +226,13 @@ After tagging, `ra release` in a capacitor project runs the app's own
 | `RELEASE_ANDROID` | `{appName}_{version}.aab`, for Play | `{appName}_{version}_android.apk`, to download |
 | `RELEASE_IOS` (on a Mac) | `{appName}_{version}.ipa`, for the App Store | |
 
-- Android is built with the project's gradle wrapper (run with java directly,
-  Android Studio's own JDK when it's installed) and signed with the Play upload
+- The front is built with its `.env.release` over `.env`. Without one, `ra release`
+  warns and builds with `.env`.
+- Java is `.ra`'s `ANDROID_JAVA_HOME` (a JDK's folder), else Android Studio's own
+  JDK in its default folder, else `JAVA_HOME`'s, else the one on `PATH`. With none,
+  the release stops before building.
+- Android is built with the project's gradle wrapper (run with java directly)
+  and signed with the Play upload
   key, `ANDROID_KEYSTORE`, through the Android Gradle plugin's injected signing:
   `build.gradle` needs no signing config. The keystore's password is asked for
   in the terminal unless `ANDROID_KEYSTORE_PASSWORD` is set.

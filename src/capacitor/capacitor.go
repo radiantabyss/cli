@@ -117,13 +117,14 @@ func ReadAndroidKey() (*AndroidKey, error) {
 }
 
 // Gradle runs android/'s gradle wrapper with java itself, as gradlew does, so no shell
-// (cmd on windows) gets in the way of the arguments. The JDK is Android Studio's own
-// when it's where it installs (Capacitor 7 compiles with Java 21, which it bundles),
-// else JAVA_HOME's, else java on PATH.
+// (cmd on windows) gets in the way of the arguments. The JDK is FindJava's.
 func Gradle(args ...string) error {
-	java := "java"
-	if home := javaHome(); home != "" {
-		java = filepath.Join(home, "bin", "java")
+	java, home, err := FindJava()
+	if err != nil {
+		return err
+	}
+
+	if home != "" {
 		_ = os.Setenv("JAVA_HOME", home)
 	}
 
@@ -145,18 +146,56 @@ func Gradle(args ...string) error {
 	return nil
 }
 
-func javaHome() string {
-	studio := map[string]string{
-		"windows": `C:\Program Files\Android\Android Studio\jbr`,
-		"darwin":  "/Applications/Android Studio.app/Contents/jbr/Contents/Home",
-		"linux":   "/opt/android-studio/jbr",
-	}[runtime.GOOS]
+// studioJavaHome is where Android Studio installs its own JDK.
+var studioJavaHome = map[string]string{
+	"windows": `C:\Program Files\Android\Android Studio\jbr`,
+	"darwin":  "/Applications/Android Studio.app/Contents/jbr/Contents/Home",
+	"linux":   "/opt/android-studio/jbr",
+}[runtime.GOOS]
 
-	if studio != "" && support.FileExists(studio) {
-		return studio
+// FindJava finds the java gradle runs with, and its home: .ra's ANDROID_JAVA_HOME,
+// else Android Studio's own JDK when it's where it installs (Capacitor 7 compiles with
+// Java 21, which it bundles), else JAVA_HOME's, else java on PATH, whose home is "". A
+// wrong ANDROID_JAVA_HOME is an error, not a reason to build with another JDK.
+func FindJava() (java, home string, err error) {
+	if home := support.ExpandHome(os.Getenv("ANDROID_JAVA_HOME")); home != "" {
+		if java := javaIn(home); java != "" {
+			return java, home, nil
+		}
+
+		return "", "", errors.New("No Java in ANDROID_JAVA_HOME (.ra): " + home + " has no bin/java. Set it to a JDK's folder.")
 	}
 
-	return os.Getenv("JAVA_HOME")
+	for _, home := range []string{studioJavaHome, os.Getenv("JAVA_HOME")} {
+		if java := javaIn(home); java != "" {
+			return java, home, nil
+		}
+	}
+
+	//run, not only looked up: macOS has a /usr/bin/java that only says there's none
+	if java, err := exec.LookPath("java"); err == nil && exec.Command(java, "-version").Run() == nil {
+		return java, "", nil
+	}
+
+	return "", "", errors.New("Java is missing: Android builds need a JDK (21 for Capacitor 7). There's none in Android Studio's default folder (" + studioJavaHome + "), JAVA_HOME or PATH. Install Android Studio, or set ANDROID_JAVA_HOME in .ra to a JDK's folder.")
+}
+
+// javaIn is the java of a JDK's folder, "" when it has none.
+func javaIn(home string) string {
+	if home == "" {
+		return ""
+	}
+
+	java := filepath.Join(home, "bin", "java")
+	if runtime.GOOS == "windows" {
+		java += ".exe"
+	}
+
+	if !support.FileExists(java) {
+		return ""
+	}
+
+	return java
 }
 
 // AndroidRelease builds the release bundle (.aab, for Play) and/or apk (to download

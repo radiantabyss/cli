@@ -46,14 +46,19 @@ func CapacitorReleaser(options *commands.Options) error {
 		return errors.New("Nothing to release: set RELEASE_ANDROID and/or RELEASE_IOS, and RELEASE_STORE and/or RELEASE_PORTABLE, to true in .ra (see .ra.example).")
 	}
 
-	//the keystore's password is asked for now, not after the long build
+	//java is looked for and the keystore's password asked for now, not after the long build
 	var key *capacitor.AndroidKey
 	if android {
+		if _, _, err := capacitor.FindJava(); err != nil {
+			return err
+		}
+
 		if key, err = capacitor.ReadAndroidKey(); err != nil {
 			return err
 		}
 	}
 
+	warnReleaseEnv()
 	if err := capacitor.Npm("npm", "run", "build:release"); err != nil {
 		return err
 	}
@@ -102,5 +107,15 @@ func CapacitorReleaser(options *commands.Options) error {
 		console.Log("  "+file, "green")
 	}
 
+	//again, as the build's output has long scrolled the first one away
+	warnReleaseEnv()
 	return nil
+}
+
+// warnReleaseEnv warns when the front has no .env.release: vite says nothing and builds
+// with .env, so the release would have the dev setup's urls.
+func warnReleaseEnv() {
+	if !support.FileExists("../front/.env.release") {
+		console.Log("Warning: ../front/.env.release is missing, the release is built with the front's .env.", "yellow")
+	}
 }
